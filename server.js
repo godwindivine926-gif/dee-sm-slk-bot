@@ -4458,29 +4458,35 @@ function maybeRunStartOfWeekScan() {
   }
 }
 
-function startWatchlistMonitor() {
-  maybeRunStartOfWeekScan();
-  maybeRunDailyRecap().catch(err =>
-    console.error("Daily recap startup error:", err.message)
-  );
+let isCycleRunning = false;
 
+async function runScheduledMonitorCycle() {
+  if (isCycleRunning) return;
+  isCycleRunning = true;
+
+  try {
+    maybeRunStartOfWeekScan();
+    await maybeRunDailyRecap();
+    await scanWatchlistOnce();
+    await runWatchlistDailySummaryAndH4Monitor();
+  } catch (err) {
+    console.error("Scheduled monitor cycle error:", err.message);
+  } finally {
+    isCycleRunning = false;
+  }
+}
+
+function startWatchlistMonitor() {
   setTimeout(() => {
-    runWatchlistDailySummaryAndH4Monitor().catch(err =>
-      console.error("Watchlist daily summary / H4 monitor startup error:", err.message)
+    runScheduledMonitorCycle().catch(err =>
+      console.error("Initial monitor cycle error:", err.message)
     );
   }, 15000);
 
   setInterval(() => {
-    maybeRunStartOfWeekScan();
-    maybeRunDailyRecap().catch(err =>
-      console.error("Daily recap interval error:", err.message)
+    runScheduledMonitorCycle().catch(err =>
+      console.error("Interval monitor cycle error:", err.message)
     );
-    scanWatchlistOnce();
-    setTimeout(() => {
-      runWatchlistDailySummaryAndH4Monitor().catch(err =>
-        console.error("Watchlist daily summary / H4 monitor interval error:", err.message)
-      );
-    }, 45000);
   }, MONITOR_INTERVAL_MS);
 }
 
