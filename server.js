@@ -71,7 +71,7 @@ function parseChatId(chatId) {
 function getWatNow(referenceDate = new Date()) {
   const base = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
   if (Number.isNaN(base.getTime())) return new Date(NaN);
-  return new Date(base.getTime() + 60 * 60 * 1000);
+  return new Date(base.getTime() + WAT_OFFSET_MS);
 }
 
 function getWatParts(referenceDate = new Date()) {
@@ -3037,49 +3037,48 @@ let argument = parts[1];
   return;
     }
     
-if (command === "/bias" || command === "/bais") {
-  if (argument) {
-    const symbol = normalizeSymbol(argument);
-    await sendMessage(chatId, `Checking <b>${symbol}</b> W1, D1 & H4 structure...`);
-    const report = await buildStorylineReport(symbol);
-    await sendMessage(chatId, report.fullMessage, buildStorylineInlineKeyboard(symbol));
-    return;
-  }
+    if (command === "/bias" || command === "/bais") {
+      if (argument) {
+        const symbol = normalizeSymbol(argument);
+        await sendMessage(chatId, `Checking <b>${symbol}</b> W1, D1 & H4 structure...`);
+        const report = await getCachedStorylineReport(symbol);
+        await sendMessage(chatId, report.fullMessage, buildStorylineInlineKeyboard(symbol));
+        return;
+      }
 
-  const activePairs = await databaseRequest(
-    `watchlist?chat_id=eq.${chatId}&is_active=eq.true`
-  );
+      const activePairs = await databaseRequest(
+        `watchlist?chat_id=eq.${chatId}&is_active=eq.true`
+      );
 
-  if (!activePairs || activePairs.length === 0) {
-    await sendMessage(chatId, "Your watchlist is empty. Add a pair first with <code>/add GBPUSD</code>.");
-    return;
-  }
+      if (!activePairs || activePairs.length === 0) {
+        await sendMessage(chatId, "Your watchlist is empty. Add a pair first with <code>/add GBPUSD</code>.");
+        return;
+      }
 
-  await sendMessage(
-    chatId,
-    `📊 <b>Scanning Bias (${activePairs.length} active pair${activePairs.length > 1 ? "s" : ""})...</b>`
-  );
+      await sendMessage(
+        chatId,
+        `📊 <b>Scanning Bias (${activePairs.length} active pair${activePairs.length > 1 ? "s" : ""})...</b>`
+      );
 
-  const lines = [];
-  for (const item of activePairs) {
-    const sym = normalizeSymbol(item.symbol);
-    try {
-      const report = await buildStorylineReport(sym);
-      lines.push(report.compactLine);
-    } catch (err) {
-      lines.push(`⚠️ <b>${sym}</b> · <i>Data error (${err.message})</i>`);
+      const lines = [];
+      for (const item of activePairs) {
+        const sym = normalizeSymbol(item.symbol);
+        try {
+          const report = await getCachedStorylineReport(sym);
+          lines.push(report.compactLine);
+        } catch (err) {
+          lines.push(`⚠️ <b>${sym}</b> · <i>Data error (${err.message})</i>`);
+        }
+      }
+
+      await sendMessage(
+        chatId,
+        `<b>WATCHLIST BIAS SUMMARY</b>\n\n` +
+          `${lines.join("\n")}\n\n` +
+          `<i>Not an entry signal — bias context only.</i>`
+      );
+      return;
     }
-    await new Promise(resolve => setTimeout(resolve, 600));
-  }
-
-  await sendMessage(
-    chatId,
-    `<b>WATCHLIST BIAS SUMMARY</b>\n\n` +
-      `${lines.join("\n")}\n\n` +
-      `<i>Not an entry signal — bias context only.</i>`
-  );
-  return;
-}
     
         if (command === "/add") {
       if (!argument) {
