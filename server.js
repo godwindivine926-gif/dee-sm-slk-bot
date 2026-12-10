@@ -450,27 +450,51 @@ function mergeWeeklyCandlesWithDailyFallback(w1Candles = [], d1Candles = []) {
 }
 
 function filterCompletedH4Candles(rawCandles) {
-  const watNow = getWatNow();
-  const nowIsoPrefix = watNow.toISOString().replace("T", " ").slice(0, 16);
+  // Compare against true UTC now so H4 candle cutoffs aren't shifted by +1h
+  const nowUtcIsoPrefix = new Date().toISOString().replace("T", " ").slice(0, 16);
 
-  const valid = rawCandles
+  return (Array.isArray(rawCandles) ? rawCandles : [])
     .filter(candle => {
       if (!isValidOhlcCandle(candle)) return false;
 
       const dtStr = String(candle.datetime).trim();
       const datePart = dtStr.slice(0, 10);
       const day = new Date(`${datePart}T00:00:00Z`).getUTCDay();
-
       if (day === 0 || day === 6) return false;
 
       const comparable = dtStr.replace("T", " ").slice(0, 16);
-      if (comparable >= nowIsoPrefix) return false;
-
-      return true;
+      // Twelve Data timestamps are in UTC; only keep candles that have finished
+      return comparable < nowUtcIsoPrefix;
     })
     .sort((a, b) => a.datetime.localeCompare(b.datetime));
+}
 
-  return valid.length > 1 ? valid.slice(0, -1) : valid;
+function formatBreakDate12h(rawDate) {
+  if (!rawDate) return "N/A";
+  const str = String(rawDate).trim();
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return str;
+  }
+
+  const normalizedIso = str.includes("T")
+    ? (str.endsWith("Z") || /[+-]\d{2}:?\d{2}$/.test(str) ? str : `${str}Z`)
+    : `${str.replace(" ", "T")}Z`;
+
+  const parsedDate = new Date(normalizedIso);
+  if (Number.isNaN(parsedDate.getTime())) return str;
+
+  const formatted = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Africa/Lagos",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true
+  }).format(parsedDate);
+
+  return `${formatted.replace(",", "")} WAT`;
 }
 
 // =====================================
