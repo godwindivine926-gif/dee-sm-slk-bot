@@ -3653,15 +3653,16 @@ async function recordStorylineEvent(chatId, symbol, cascade, ebo, { suppressAler
   if (sentAlertKeys.has(eventKey)) {
     return false;
   }
-
-  try {
-    const existing = await databaseRequest(
-      `storyline_events?chat_id=eq.${chatId}` +
-        `&symbol=eq.${encodeURIComponent(symbol)}` +
-        `&event_type=eq.${encodeURIComponent(ebo.type)}` +
-        `&limit=5`
-    );
-
+ try {
+      await databaseRequest("storyline_events", "POST", {
+        chat_id: chatId,
+        symbol,
+        event_type: ebo.type
+      });
+    } catch (err) {
+      console.warn("storyline_events insert skipped:", err.response?.data || err.message);
+      }
+  
     if (
       Array.isArray(existing) &&
       existing.some(row => String(row.event_date || row.date || "") === String(ebo.date))
