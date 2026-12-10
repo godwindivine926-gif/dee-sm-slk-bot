@@ -3793,7 +3793,7 @@ function evaluateLastWeekCloseSetup(w1Candles, d1KeyLevels = []) {
   if (lastHigh > prevHigh && lastClose < prevHigh) {
     return {
       bias: "BEARISH",
-      reason: `Last W1 sweept previous weekly higf close below (${formatPrice(lastClose)} < ${formatPrice(prevHigh)})`,
+      reason: `Last W1 swept previous weekly high close below (${formatPrice(lastClose)} < ${formatPrice(prevHigh)})`,
       weekDate: lastWeek.datetime,
       lastWeek
     };
