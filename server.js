@@ -2593,9 +2593,45 @@ const isAtOrAfterTap = evDate => {
     return null;
   }
 
-  let h4Confirmed = null;
-if
-          const h4BreakoutDirection =
+    let h4Confirmed = null;
+  if (d1State.hasBreak && activeRetestTap && Array.isArray(h4Candles) && Number.isFinite(effectiveTapTs)) {
+    const afterTapBreak = findH4BreakAfterTap(h4Candles, d1Bias, effectiveTapTs);
+
+    const fallbackH4Break =
+      !afterTapBreak && typeof evaluateH4BreakoutInDirection === "function"
+        ? evaluateH4BreakoutInDirection(h4Candles, d1Bias, effectiveTapTs)
+        : null;
+
+    const rawFallbackTime =
+      fallbackH4Break?.datetime || fallbackH4Break?.time || fallbackH4Break?.timestamp;
+    const fallbackTs = rawFallbackTime ? new Date(rawFallbackTime).getTime() : NaN;
+
+    const tapMs =
+      typeof effectiveTapTs === "number" && effectiveTapTs < 1e12
+        ? effectiveTapTs * 1000
+        : Number(effectiveTapTs);
+
+    const validFallbackBreak =
+      fallbackH4Break &&
+      Number.isFinite(fallbackTs) &&
+      Number.isFinite(tapMs) &&
+      fallbackTs >= tapMs
+        ? fallbackH4Break
+        : null;
+
+    h4Confirmed =
+      afterTapBreak ||
+      (validFallbackBreak
+        ? {
+            type: "H4 BO",
+            bias: validFallbackBreak.bias || d1Bias,
+            price: validFallbackBreak.close,
+            datetime: validFallbackBreak.datetime || validFallbackBreak.time || validFallbackBreak.timestamp,
+            label: validFallbackBreak.summary
+          }
+        : null);
+  }
+  const h4BreakoutDirection =
     h4Confirmed?.bias === "BULLISH" || h4Confirmed?.bias === "BEARISH"
       ? h4Confirmed.bias
       : null;
