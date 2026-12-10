@@ -2554,15 +2554,15 @@ const isAtOrAfterTap = evDate => {
         ? close > latestPriorSwing.level
         : close < latestPriorSwing.level;
 
-          if (brokenSwing) {
-      latestExternal = {
-        type: "H4 EBO",
-        kind: "EXTERNAL_BO",
-        bias: isBull ? "BULLISH" : "BEARISH",
-        price: close,
-        level: brokenSwing.level,
-        datetime: dt
-      };
+          if (brokeBody) {
+        return {
+          type: "H4 EBO",
+          kind: "EXTERNAL_BO",
+          bias: isBull ? "BULLISH" : "BEARISH",
+          price: close,
+          level: latestPriorSwing.level,
+          datetime: dt
+        };
           }
     }
 
