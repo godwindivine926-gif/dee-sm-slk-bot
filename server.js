@@ -2594,63 +2594,48 @@ const isAtOrAfterTap = evDate => {
   }
 
   let h4Confirmed = null;
-if (d1State.hasBreak && activeRetestTap && Array.isArray(h4Candles) && Number.isFinite(effectiveTapTs)) {
-  const afterTapBreak = findH4BreakAfterTap(h4Candles, d1Bias, effectiveTapTs);
-
-    const fallbackH4Break =
-    !afterTapBreak && typeof evaluateH4BreakoutInDirection === "function"
-      ? evaluateH4BreakoutInDirection(h4Candles, d1Bias, effectiveTapTs)
+if
+          const h4BreakoutDirection =
+    h4Confirmed?.bias === "BULLISH" || h4Confirmed?.bias === "BEARISH"
+      ? h4Confirmed.bias
       : null;
 
-    const rawFallbackTime =
-    fallbackH4Break?.datetime || fallbackH4Break?.time || fallbackH4Break?.timestamp;
-  const fallbackTs = rawFallbackTime ? new Date(rawFallbackTime).getTime() : NaN;
-  
-    const tapMs =
-    typeof effectiveTapTs === "number" && effectiveTapTs < 1e12
-      ? effectiveTapTs * 1000
-      : Number(effectiveTapTs);
+  const isFullyAligned =
+    Boolean(h4BreakoutDirection) &&
+    (w1Bias === "BULLISH" || w1Bias === "BEARISH") &&
+    w1Bias === d1Bias &&
+    d1Bias === h4BreakoutDirection;
 
-  const validFallbackBreak =
-    fallbackH4Break &&
-    Number.isFinite(fallbackTs) &&
-    Number.isFinite(tapMs) &&
-    fallbackTs >= tapMs
-      ? fallbackH4Break
-      : null;
-  
-  h4Confirmed =
-    afterTapBreak ||
-    (validFallbackBreak
-      ? {
-          type: "H4 BO",
-          price: validFallbackBreak.close,
-          datetime: validFallbackBreak.datetime || validFallbackBreak.time || validFallbackBreak.timestamp,
-          label: validFallbackBreak.summary
-        }
-      : null);
-}
-  const storylineEmoji = d1Bias === "BULLISH" ? "🟢" : d1Bias === "BEARISH" ? "🔴" : "⚪";
-  const storylineDir = d1Bias === "BULLISH" ? "BULLISH" : d1Bias === "BEARISH" ? "BEARISH" : "NEUTRAL";
+  const alignedBias = isFullyAligned ? h4BreakoutDirection : null;
 
-    const d1BreakLine = d1State.latestBreak
+  const storylineEmoji = isFullyAligned
+    ? alignedBias === "BULLISH"
+      ? "🟢"
+      : "🔴"
+    : "⚠️";
+
+  const storylineDir = isFullyAligned
+    ? `${alignedBias} ALIGNED`
+    : "NOT ALIGNED";
+
+  const d1BreakLine = d1State.latestBreak
     ? `D1 ${d1Bias} ${d1State.latestBreak.type} @ <b>${formatPrice(d1State.latestBreak.close)}</b> · ${formatBreakDate12h(d1State.latestBreak.datetime)}`
     : `D1 break: <i>None confirmed yet</i>`;
-  
-    const rawTapDate =
-  activeRetestTap?.date || activeRetestTap?.datetime || activeRetestTap?.time || null;
-const formattedTapDate = rawTapDate ? String(rawTapDate).slice(0, 10) : null;
 
-const d1TapLine = activeRetestTap
-  ? `D1 tap (${activeRetestTap.label}) @ <b>${formatPrice(
-      activeRetestTap.price ?? activeRetestTap.level
-    )}</b>${formattedTapDate ? ` · ${formattedTapDate}` : ""}`
-  : null;
-  
-          let h4BreakLine = `H4 break: <i>Locked until D1 breaks & taps a key level</i>`;
+  const rawTapDate =
+    activeRetestTap?.date || activeRetestTap?.datetime || activeRetestTap?.time || null;
+  const formattedTapDate = rawTapDate ? String(rawTapDate).slice(0, 10) : null;
+
+  const d1TapLine = activeRetestTap
+    ? `D1 tap (${activeRetestTap.label}) @ <b>${formatPrice(
+        activeRetestTap.price ?? activeRetestTap.level
+      )}</b>${formattedTapDate ? ` · ${formattedTapDate}` : ""}`
+    : null;
+
+  let h4BreakLine = `H4 break: <i>Locked until D1 breaks & taps a key level</i>`;
   if (d1State.hasBreak && activeRetestTap) {
     if (h4Confirmed) {
-      const h4Dir = h4Confirmed.bias || d1Bias || "";
+      const h4Dir = h4BreakoutDirection || d1Bias || "";
       const h4Label = h4Dir
         ? h4Confirmed.type.replace(/^H4\s+/, `H4 ${h4Dir} `)
         : h4Confirmed.type;
@@ -2659,45 +2644,65 @@ const d1TapLine = activeRetestTap
       h4BreakLine = `H4 break: <i>Watching for ${d1Bias} H4 breakout (external BO preferred)</i>`;
     }
   }
-  
-  const sequenceStatus = h4Confirmed
-    ? `<b>Status: H4 breakout confirmed — look for entries</b>`
-    : `<b>Status: Waiting on full W1 > D1 > H4 sequence</b>`;
+
+  let sequenceStatus;
+  if (isFullyAligned) {
+    sequenceStatus = `<b>Status: CONFIRMED ALIGNED (${alignedBias} W1 + D1 + H4) — look for entries</b>`;
+  } else if (h4BreakoutDirection && h4BreakoutDirection !== d1Bias) {
+    sequenceStatus = `<b>Status: CONFLICTING — H4 breakout is ${h4BreakoutDirection}, while D1 is ${d1Bias} / W1 is ${w1Bias} (not confirmed)</b>`;
+  } else if (h4Confirmed) {
+    sequenceStatus = `<b>Status: H4 breakout (${h4BreakoutDirection}) confirmed, waiting for W1 + D1 + H4 same-direction alignment</b>`;
+  } else {
+    sequenceStatus = `<b>Status: Waiting on full W1 > D1 > H4 sequence</b>`;
+  }
 
   const fullMessage = [
-  `${storylineEmoji} <b>${storylineDir} STORYLINE —</b>`,
-  `<b>${symbol} · W1 > D1 > H4</b>`,
-  "",
-  w1Summary,
-  d1BreakLine,
-  d1TapLine,
-  h4BreakLine,
-  "",
-  sequenceStatus,
-  "",
-  weeklyTargetLine,
-  dailyTargetLine,
-  "",
-  `Sent ${formatWatTimestamp()}`,
-  "",
-  "Not an entry signal — bias context only."
-]
-  .filter((line) => line !== null && line !== undefined)
-  .join("\n");
-  
-    const stageText = h4Confirmed
-    ? "H4 BO confirmed"
-    : activeRetestTap
-    ? "D1 tapped · watching H4"
-    : d1State.latestBreak
-    ? `D1 ${d1State.latestBreak.type} · awaiting tap`
-    : "Awaiting D1 break";
-  
-  const compactLine = `${storylineEmoji} <b>${symbol}</b> · W1: <code>${w1Bias}</code> · D1: <code>${d1Bias}</code> · H4: <code>${h4Bias}</code> (${stageText})`;
+    `${storylineEmoji} <b>${storylineDir} STORYLINE —</b>`,
+    `<b>${symbol} · W1 > D1 > H4</b>`,
+    "",
+    w1Summary,
+    d1BreakLine,
+    d1TapLine,
+    h4BreakLine,
+    "",
+    sequenceStatus,
+    "",
+    weeklyTargetLine,
+    dailyTargetLine,
+    "",
+    `Sent ${formatWatTimestamp()}`,
+    "",
+    "Not an entry signal — bias context only."
+  ]
+    .filter(line => line !== null && line !== undefined)
+    .join("\n");
 
-    return { symbol, w1Bias, d1Bias, h4Bias, weeklyTarget, dailyTarget, fullMessage, compactLine };
-}
+  const stageText = isFullyAligned
+    ? `${alignedBias} W1+D1+H4 aligned`
+    : h4BreakoutDirection
+      ? `H4 ${h4BreakoutDirection} (vs D1 ${d1Bias})`
+      : activeRetestTap
+        ? "D1 tapped · watching H4"
+        : d1State.latestBreak
+          ? `D1 ${d1State.latestBreak.type} · awaiting tap`
+          : "Awaiting D1 break";
 
+  const compactLine = `${storylineEmoji} <b>${symbol}</b> · W1: <code>${w1Bias}</code> · D1: <code>${d1Bias}</code> · H4: <code>${h4BreakoutDirection || "NONE"}</code> (${stageText})`;
+
+  return {
+    symbol,
+    w1Bias,
+    d1Bias,
+    h4Bias: h4BreakoutDirection || "NONE",
+    h4BreakoutDirection,
+    isFullyAligned,
+    alignedBias,
+    weeklyTarget,
+    dailyTarget,
+    fullMessage,
+    compactLine
+  };
+  
 function extractPairFromText(text = "") {
   const cleaned = String(text).toUpperCase();
   const slashed = cleaned.match(/\b([A-Z]{3,5})\s*\/\s*([A-Z]{3,5})\b/);
@@ -2801,20 +2806,34 @@ async function handleNaturalConversation(chatId, rawText) {
     await sendMessage(chatId, report.fullMessage, buildStorylineInlineKeyboard(mentionedPair));
     return true;
   }
+  if (
+    lower.includes("trading today") ||
+    lower.includes("trading this day") ||
+    lower.includes("what are we trading today") ||
+    lower.includes("what pair are we trading today") ||
+    lower.includes("which pair are we trading today") ||
+    lower.includes("which pair are we trading this day")
+  ) {
+    const todayPlan = await buildTradingPlanByScope(chatId, "today");
+    await sendMessage(chatId, todayPlan);
+    return true;
+  }
 
   if (
     lower.includes("trading for the week") ||
+    lower.includes("trading this week") ||
     lower.includes("setups for the week") ||
     lower.includes("weekly setup") ||
-    lower.includes("what are we trading")
+    lower.includes("what are we trading") ||
+    lower.includes("which pair are we trading this week")
   ) {
-    const overview = await buildWatchlistAlignmentOverview(chatId, "THIS WEEK'S WATCHLIST PLAN");
-    await sendMessage(chatId, overview);
+    const weekPlan = await buildTradingPlanByScope(chatId, "week");
+    await sendMessage(chatId, weekPlan);
 
     if (!isMarketScannerRunning) {
       await sendMessage(
         chatId,
-        `I'm also scanning broader pairs now for clean <b>W1 rejection + D1 breakout</b> setups in the same direction.`
+        `I'm also scanning broader pairs now for clean <b>W1 + D1 breakout</b> setups in the same direction.`
       );
       runPacedMarketScan({
         targetCount: MARKET_SCAN_TARGET_COUNT,
@@ -2826,7 +2845,7 @@ async function handleNaturalConversation(chatId, rawText) {
     }
     return true;
   }
-
+  
   if (
     lower.includes("4h") ||
     lower.includes("h4") ||
@@ -2854,6 +2873,69 @@ async function handleNaturalConversation(chatId, rawText) {
 
   return false;
       }
+
+async function buildTradingPlanByScope(chatId, scope = "today") {
+  const rows = await databaseRequest(
+    `watchlist?chat_id=eq.${chatId}&is_active=eq.true&select=symbol`
+  );
+
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return `Your watchlist is empty. Add pairs with <code>/add EURUSD</code>.`;
+  }
+
+  if (rows.length > 1) {
+    await sendMessage(
+      chatId,
+      scope === "week"
+        ? `Checking weekly + daily breakout pairs across <b>${rows.length}</b> watchlist pairs...`
+        : `Checking daily breakout + H4 confirmation across <b>${rows.length}</b> watchlist pairs...`
+    );
+  }
+
+  const matched = [];
+
+  for (const r of rows) {
+    const sym = normalizeSymbol(r.symbol);
+    try {
+      const rep = await getCachedStorylineReport(sym);
+      const hasAlignedW1D1 =
+        (rep.w1Bias === "BULLISH" || rep.w1Bias === "BEARISH") &&
+        rep.w1Bias === rep.d1Bias;
+
+      const h4ConfirmsD1 =
+        (rep.d1Bias === "BULLISH" || rep.d1Bias === "BEARISH") &&
+        rep.h4BreakoutDirection === rep.d1Bias;
+
+      if (scope === "week") {
+        if (hasAlignedW1D1) {
+          const tag = rep.isFullyAligned
+            ? `✅ W1 + D1 + H4 ${rep.d1Bias}`
+            : `📊 W1 + D1 ${rep.d1Bias} (H4: ${rep.h4BreakoutDirection || "waiting"})`;
+          matched.push(`• <b>${escapeHtml(sym)}</b> — ${tag}`);
+        }
+      } else {
+        if (h4ConfirmsD1) {
+          const tag = rep.isFullyAligned
+            ? `✅ CONFIRMED (${rep.d1Bias} W1 + D1 + H4)`
+            : `⚡ H4 confirmed ${rep.d1Bias} D1 breakout (W1: ${rep.w1Bias})`;
+          matched.push(`• <b>${escapeHtml(sym)}</b> — ${tag}`);
+        }
+      }
+    } catch (err) {
+      matched.push(`⚠️ <b>${escapeHtml(sym)}</b> · <i>Couldn't load right now</i>`);
+    }
+  }
+
+  if (scope === "week") {
+    return matched.length
+      ? `<b>THIS WEEK'S PAIRS (W1 + D1 BREAKOUT)</b>\n\n${matched.join("\n")}\n\n<i>Bias & structure context only.</i>`
+      : `<b>THIS WEEK'S PAIRS (W1 + D1 BREAKOUT)</b>\n\nNo watchlist pairs currently show aligned W1 + D1 breakout bias.`;
+  }
+
+  return matched.length
+    ? `<b>TODAY'S PAIRS (H4 CONFIRMED D1 BREAKOUT)</b>\n\n${matched.join("\n")}\n\n<i>Only showing pairs where H4 confirmed the D1 breakout direction.</i>`
+    : `<b>TODAY'S PAIRS (H4 CONFIRMED D1 BREAKOUT)</b>\n\nNo watchlist pairs currently have H4 confirming the D1 breakout direction.`;
+}
 
 // =====================================
 // HOME & TELEGRAM WEBHOOK (PART 1)
