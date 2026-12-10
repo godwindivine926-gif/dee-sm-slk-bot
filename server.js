@@ -2674,6 +2674,158 @@ const d1TapLine = activeRetestTap
     return { symbol, w1Bias, d1Bias, h4Bias, weeklyTarget, dailyTarget, fullMessage, compactLine };
 }
 
+function extractPairFromText(text = "") {
+  const cleaned = String(text).toUpperCase();
+  const slashed = cleaned.match(/\b([A-Z]{3,5})\s*\/\s*([A-Z]{3,5})\b/);
+  if (slashed) {
+    return normalizeSymbol(`${slashed[1]}/${slashed[2]}`);
+  }
+
+  const knownCompact = [
+    "BTCUSDT", "BTCUSD", "ETHUSD", "XAUUSD", "EURUSD", "GBPUSD",
+    "USDJPY", "USDCHF", "AUDUSD", "USDCAD", "NZDUSD", "EURGBP",
+    "EURJPY", "EURCHF", "EURAUD", "EURCAD", "EURNZD", "GBPJPY",
+    "GBPCHF", "GBPAUD", "GBPCAD", "GBPNZD", "AUDJPY", "AUDCHF",
+    "AUDCAD", "AUDNZD", "NZDJPY", "NZDCHF", "NZDCAD", "CADJPY",
+    "CADCHF", "CHFJPY", "NDX", "DAX", "N225"
+  ];
+
+  for (const sym of knownCompact) {
+    if (new RegExp(`\\b${sym}\\b`).test(cleaned)) {
+      return normalizeSymbol(sym);
+    }
+  }
+  return null;
+}
+
+async function buildWatchlistAlignmentOverview(chatId, title = "WATCHLIST MTF OVERVIEW") {
+  const rows = await databaseRequest(
+    `watchlist?chat_id=eq.${chatId}&is_active=eq.true&select=symbol`
+  );
+
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return (
+      `<b>${escapeHtml(title)}</b>\n\n` +
+      `Your watchlist is empty. Add pairs with <code>/add EURNZD</code> and I'll track W1, D1, and H4 alignment for you.`
+    );
+  }
+
+  const h4Aligned = [];
+  const w1d1BaseOnly = [];
+  const otherPairs = [];
+
+  for (const r of rows) {
+    const sym = normalizeSymbol(r.symbol);
+    try {
+      const rep = await getCachedStorylineReport(sym);
+      const hasAlignedW1D1 =
+        rep.w1Bias &&
+        rep.d1Bias &&
+        rep.w1Bias !== "NEUTRAL" &&
+        rep.d1Bias !== "NEUTRAL" &&
+        rep.w1Bias === rep.d1Bias;
+
+      const hasAlignedH4 =
+        hasAlignedW1D1 &&
+        rep.fullMessage.includes("H4 breakout confirmed") &&
+        rep.fullMessage.includes(`H4 ${rep.d1Bias}`);
+
+      if (hasAlignedH4) {
+        h4Aligned.push(`• 🟢/🔴 <b>${escapeHtml(sym)}</b> — <code>${rep.d1Bias}</code> (W1 + D1 + H4 aligned)`);
+      } else if (hasAlignedW1D1) {
+        w1d1BaseOnly.push(`• <b>${escapeHtml(sym)}</b> — <code>${rep.d1Bias}</code> (W1 + D1 base · watching H4)`);
+      } else {
+        otherPairs.push(rep.compactLine);
+      }
+    } catch (err) {
+      otherPairs.push(`⚠️ <b>${escapeHtml(sym)}</b> · <i>Couldn't load right now</i>`);
+    }
+  }
+
+  const sections = [`<b>${escapeHtml(title)}</b>`];
+
+  if (h4Aligned.length > 0) {
+    sections.push(`<b>✅ H4 Confirmed (Same Direction):</b>\n${h4Aligned.join("\n")}`);
+  }
+  if (w1d1BaseOnly.length > 0) {
+    sections.push(`<b>📊 W1 + D1 Base (Watching H4):</b>\n${w1d1BaseOnly.join("\n")}`);
+  }
+  if (otherPairs.length > 0) {
+    sections.push(`<b>Other Watchlist Pairs:</b>\n${otherPairs.join("\n")}`);
+  }
+
+  sections.push(`<i>Not an entry signal — bias & alignment context only.</i>`);
+  return sections.join("\n\n");
+}
+
+async function handleNaturalConversation(chatId, rawText) {
+  const text = String(rawText || "").trim();
+  const lower = text.toLowerCase();
+
+  const mentionedPair = extractPairFromText(text);
+  if (mentionedPair) {
+    await sendMessage(
+      chatId,
+      `Checking <b>${escapeHtml(mentionedPair)}</b> across W1, D1, and H4 for you...`
+    );
+    const report = await getCachedStorylineReport(mentionedPair);
+    await sendMessage(chatId, report.fullMessage, buildStorylineInlineKeyboard(mentionedPair));
+    return true;
+  }
+
+  if (
+    lower.includes("trading for the week") ||
+    lower.includes("setups for the week") ||
+    lower.includes("weekly setup") ||
+    lower.includes("what are we trading")
+  ) {
+    const overview = await buildWatchlistAlignmentOverview(chatId, "THIS WEEK'S WATCHLIST PLAN");
+    await sendMessage(chatId, overview);
+
+    if (!isMarketScannerRunning) {
+      await sendMessage(
+        chatId,
+        `I'm also scanning broader pairs now for clean <b>W1 rejection + D1 breakout</b> setups in the same direction.`
+      );
+      runPacedMarketScan({
+        targetCount: MARKET_SCAN_TARGET_COUNT,
+        paceMs: MARKET_SCAN_PAIR_DELAY_MS,
+        chatIds: [chatId],
+        triggerLabel: "WEEKLY MARKET SCAN",
+        allowWeekend: true
+      }).catch(err => console.error("Chat weekly scan error:", err.message));
+    }
+    return true;
+  }
+
+  if (
+    lower.includes("4h") ||
+    lower.includes("h4") ||
+    lower.includes("breakout") ||
+    lower.includes("confirmed") ||
+    lower.includes("summary")
+  ) {
+    const overview = await buildWatchlistAlignmentOverview(chatId, "H4 & ALIGNMENT SUMMARY");
+    await sendMessage(chatId, overview);
+    return true;
+  }
+
+  if (
+    /^(yo|hey|hi|hello|bro|boss|man|sup|good morning|good afternoon|good evening)\b/i.test(lower) ||
+    lower.includes("how are you") ||
+    lower.includes("what can you do") ||
+    lower.includes("help")
+  ) {
+    await sendMessage(
+      chatId,
+      `I'm locked in, bro. Ask me things like <i>"what are we trading for the week?"</i>, <i>"any 4h breakout yet?"</i>, or <i>"check eurnzd"</i>, and I'll break down the W1, D1, and H4 picture for you.`
+    );
+    return true;
+  }
+
+  return false;
+      }
+
 // =====================================
 // HOME & TELEGRAM WEBHOOK (PART 1)
 // =====================================
@@ -3086,6 +3238,11 @@ if (command === "/check") {
       await sendMessage(chatId, newWeekMsg, buildStorylineInlineKeyboard("GBPUSD"));
       return;
     }
+        if (!lowerText.startsWith("/")) {
+      const handled = await handleNaturalConversation(chatId, message.text);
+      if (handled) return;
+        }
+    
   } catch (error) {
     console.error("Webhook error:", error.response?.data || error.message);
 
@@ -4248,24 +4405,65 @@ async function runWatchlistDailySummaryAndH4Monitor(chatIds = null) {
   }
 }
  
+let lastDailyDigestKey = null;
+
+async function maybeRunDailyRecap() {
+  const wat = getWatParts();
+  if (!wat) return;
+
+  const dayKey = `${wat.year}-${wat.month}-${wat.day}`;
+  // Runs once daily around 07:00–07:29 WAT
+  if (wat.hours24 === 7 && Number(wat.minutes) < 30 && lastDailyDigestKey !== dayKey) {
+    lastDailyDigestKey = dayKey;
+    const recipients = await getActiveTargetChatIds();
+    for (const cid of recipients) {
+      const overview = await buildWatchlistAlignmentOverview(
+        cid,
+        `DAILY UPDATE (${wat.year}-${wat.month}-${wat.day})`
+      );
+      await sendMessage(cid, overview);
+    }
+  }
+}
+
 function maybeRunStartOfWeekScan() {
   const wat = getWatParts();
   if (!wat) return;
-  const weekKey = `${wat.year}-${wat.month}-${wat.day}`;
 
-  if (wat.weekday === "Sun" && wat.hours24 >= 6 && wat.hours24 < 12 && lastWeeklyAutoScanKey !== weekKey) {
-    lastWeeklyAutoScanKey = weekKey;
-    runPacedMarketScan({
-      targetCount: MARKET_SCAN_TARGET_COUNT,
-      paceMs: MARKET_SCAN_PAIR_DELAY_MS,
-      triggerLabel: "SUNDAY MORNING MARKET SCAN",
-      allowWeekend: true
-    });
+  const weekendKey = `wknd-${wat.year}-${wat.month}-${wat.day}`;
+  if (
+    (wat.weekday === "Sat" || wat.weekday === "Sun") &&
+    wat.hours24 >= 8 &&
+    wat.hours24 < 11 &&
+    lastWeeklyAutoScanKey !== weekendKey
+  ) {
+    lastWeeklyAutoScanKey = weekendKey;
+
+    getActiveTargetChatIds()
+      .then(async recipients => {
+        for (const cid of recipients) {
+          await sendMessage(
+            cid,
+            `<b>What are we trading for the week?</b>\n\n` +
+              `Checking closed <b>W1</b> reactions, aligned <b>D1</b> breakouts, and <b>H4</b> confirmations in that same direction—and keeping automatic watch on your watchlist.`
+          );
+        }
+        return runPacedMarketScan({
+          targetCount: MARKET_SCAN_TARGET_COUNT,
+          paceMs: MARKET_SCAN_PAIR_DELAY_MS,
+          triggerLabel: "WEEKEND W1 > D1 > H4 SCAN",
+          allowWeekend: true
+        });
+      })
+      .catch(err => console.error("Weekend scan error:", err.message));
   }
 }
 
 function startWatchlistMonitor() {
   maybeRunStartOfWeekScan();
+  maybeRunDailyRecap().catch(err =>
+    console.error("Daily recap startup error:", err.message)
+  );
 
   setTimeout(() => {
     runWatchlistDailySummaryAndH4Monitor().catch(err =>
@@ -4275,6 +4473,9 @@ function startWatchlistMonitor() {
 
   setInterval(() => {
     maybeRunStartOfWeekScan();
+    maybeRunDailyRecap().catch(err =>
+      console.error("Daily recap interval error:", err.message)
+    );
     scanWatchlistOnce();
     setTimeout(() => {
       runWatchlistDailySummaryAndH4Monitor().catch(err =>
