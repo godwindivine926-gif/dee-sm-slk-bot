@@ -1821,41 +1821,7 @@ function detectH4TapAndM30Breakout(
     status: m30Breakout ? "M30_BREAKOUT_CONFIRMED" : "WAITING_M30_BREAKOUT"
   };
     }
-                              
-function formatBreakDate12h(rawDate) {
-  if (!rawDate) return "N/A";
-  const str = String(rawDate).trim();
-
-  // Date-only strings (e.g., 2026-11-16) stay as date strings
-  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
-    return str;
-  }
-
-  // Parse Twelve Data timestamps ("YYYY-MM-DD HH:mm:ss" or ISO) explicitly as UTC
-  const normalizedIso = str.includes("T")
-    ? (str.endsWith("Z") || /[+-]\d{2}:?\d{2}$/.test(str) ? str : `${str}Z`)
-    : `${str.replace(" ", "T")}Z`;
-
-  const parsedMs = Date.parse(normalizedIso);
-  if (!Number.isFinite(parsedMs)) return str;
-
-  // Convert UTC to WAT (UTC+1 / Africa/Lagos)
-  const watOffsetMs = typeof WAT_OFFSET_MS === "number" && Number.isFinite(WAT_OFFSET_MS)
-    ? WAT_OFFSET_MS
-    : 60 * 60 * 1000;
-
-  const watDate = new Date(parsedMs + watOffsetMs);
-  const datePart = watDate.toISOString().slice(0, 10);
-  let hour = watDate.getUTCHours();
-  const minutePart = String(watDate.getUTCMinutes()).padStart(2, "0");
-  const ampm = hour >= 12 ? "PM" : "AM";
-  hour = hour % 12;
-  if (hour === 0) hour = 12;
-  const hourPart = String(hour).padStart(2, "0");
-
-  return `${datePart} ${hourPart}:${minutePart} ${ampm} WAT`;
-}
-
+                            
 function evaluateTfStoryline(candles, opts = {}) {
   if (!Array.isArray(candles) || candles.length === 0) {
     return { ebo: null, ibo: null, retestTap: null, latestBreak: null, hasBreak: false };
@@ -2795,13 +2761,11 @@ async function buildWatchlistAlignmentOverview(chatId, title = "WATCHLIST MTF OV
         rep.d1Bias !== "NEUTRAL" &&
         rep.w1Bias === rep.d1Bias;
 
-      const hasAlignedH4 =
-        hasAlignedW1D1 &&
-        rep.fullMessage.includes("H4 breakout confirmed") &&
-        rep.fullMessage.includes(`H4 ${rep.d1Bias}`);
+            const hasAlignedH4 = Boolean(rep.isFullyAligned && rep.alignedBias);
 
       if (hasAlignedH4) {
-        h4Aligned.push(`• 🟢/🔴 <b>${escapeHtml(sym)}</b> — <code>${rep.d1Bias}</code> (W1 + D1 + H4 aligned)`);
+        const alignBadge = rep.alignedBias === "BULLISH" ? "🟢" : "🔴";
+        h4Aligned.push(`• ${alignBadge} <b>${escapeHtml(sym)}</b> — <code>${rep.alignedBias}</code> (W1 + D1 + H4 aligned)`);
       } else if (hasAlignedW1D1) {
         w1d1BaseOnly.push(`• <b>${escapeHtml(sym)}</b> — <code>${rep.d1Bias}</code> (W1 + D1 base · watching H4)`);
       } else {
@@ -2907,8 +2871,42 @@ async function handleNaturalConversation(chatId, rawText) {
     return true;
   }
 
-  return false;
-      }
+  if (lower.includes("watchlist")) {
+    const pairs = await databaseRequest(
+      `watchlist?chat_id=eq.${chatId}&select=symbol,is_active`
+    );
+
+    if (!pairs.length) {
+      await sendMessage(chatId, "Your watchlist is empty. Add pairs with <code>/add EURUSD</code>.");
+      return true;
+    }
+
+    const list = pairs
+      .map(pair => `${pair.is_active ? "🟢" : "⏸"} ${pair.symbol}`)
+      .join("\n");
+
+    await sendMessage(chatId, `<b>YOUR WATCHLIST</b>\n\n${list}`);
+    return true;
+  }
+
+  if (lower.includes("status")) {
+    const uptimeMins = Math.floor(process.uptime() / 60);
+    const monitorState = isMonitorRunning || isCycleRunning ? "Scanning" : "Idle";
+    await sendMessage(
+      chatId,
+      `🟢 <b>DEE SM SLK BOT — ONLINE</b>\n\n` +
+        `• Uptime: <code>${uptimeMins} mins</code>\n` +
+        `• Monitor: <code>${monitorState}</code>`
+    );
+    return true;
+  }
+
+  await sendMessage(
+    chatId,
+    `I'm on deck—send a pair like <code>EURUSD</code>, ask <i>"which pair are we trading today?"</i> or <i>"which pair are we trading this week?"</i>, or use <code>/help</code>.`
+  );
+  return true;
+  
 
 async function buildTradingPlanByScope(chatId, scope = "today") {
   const rows = await databaseRequest(
@@ -4415,9 +4413,14 @@ function evaluateH4BreakoutConfirmation(h4Candles, dailySummarySetup) {
 }
 
 async function runWatchlistDailySummaryAndH4Monitor(chatIds = null) {
-  const rows = await databaseRequest("watchlist?is_active=eq.true&select=symbol,chat_id");
-    if (!Array.isArray(rows) || rows.length === 0) return;
-
+  let rows;
+try {
+  rows = await databaseRequest("watchlist?is_active=eq.true&select=symbol,chat_id");
+} catch (dbErr) {
+  console.warn("Daily summary / H4 monitor paused (Supabase unreachable):", dbErr.message);
+  return;
+}
+  
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const groupedBySymbol = new Map();
   for (const row of rows) {
