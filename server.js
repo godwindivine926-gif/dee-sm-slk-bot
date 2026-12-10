@@ -2709,7 +2709,12 @@ async function buildWatchlistAlignmentOverview(chatId, title = "WATCHLIST MTF OV
       `Your watchlist is empty. Add pairs with <code>/add EURNZD</code> and I'll track W1, D1, and H4 alignment for you.`
     );
   }
-
+  if (rows.length > 1) {
+    await sendMessage(
+      chatId,
+      `Checking W1, D1, and H4 alignment across <b>${rows.length}</b> watchlist pairs...`
+    );
+  }
   const h4Aligned = [];
   const w1d1BaseOnly = [];
   const otherPairs = [];
