@@ -2623,7 +2623,13 @@ const isAtOrAfterTap = evDate => {
 
     return null;
   }
+    fullMessage,
+    compactLine
+  };
+}
 
+function extractPairFromText(text = "") {
+  
     let h4Confirmed = null;
   if (d1State.hasBreak && activeRetestTap && Array.isArray(h4Candles) && Number.isFinite(effectiveTapTs)) {
     const afterTapBreak = findH4BreakAfterTap(h4Candles, d1Bias, effectiveTapTs);
