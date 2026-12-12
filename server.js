@@ -3656,61 +3656,98 @@ function formatWatTimestamp(referenceDate = new Date()) {
 
   return `${wat.year}-${wat.month}-${wat.day} ${hours12}:${wat.minutes} ${period} WAT`;
 }
-
 function buildCascadeAlertMessage(symbol, cascadeLabel, setup, context = {}) {
-  const isBullish = setup.ebo.type.startsWith("BULLISH");
+  const isBullish = String(setup?.ebo?.type || "").startsWith("BULLISH");
+  const sideLabel = isBullish ? "BUY" : "SELL";
   const badge = isBullish ? "🟢" : "🔴";
-  const directionWord = isBullish ? "BULLISH" : "BEARISH";
-  const breakoutKind =
-    setup.breakout_kind ||
-    (String(setup.ebo.type).includes("INT") ? "INTERNAL BREAKOUT" : "EXTERNAL BREAKOUT");
+  const arrowCascade = String(cascadeLabel || "D1>H4").replace(/\s*>\s*/g, "→");
 
-  const htfTimeframe = cascadeLabel.split(">")[0]?.trim() || "HTF";
-  const ltfTimeframe = cascadeLabel.split(">")[1]?.trim() || "LTF";
-  const levelLabel = `${String(setup.htf_level_type || "LEVEL").toLowerCase()} level`;
+  const isInternal =
+    String(setup?.ebo?.type || "").includes("INT") ||
+    String(setup?.breakout_kind || "").toUpperCase().includes("INTERNAL");
+  const boLabel = isInternal ? "Internal BO" : "External BO";
+  const boPrice = setup?.ebo?.broken_pullback_level ?? setup?.ebo?.level ?? setup?.ebo?.close;
 
-  const rejectionLine =
-    setup.rejection_price !== undefined && setup.rejection_price !== null
-      ? `${htfTimeframe} ${levelLabel} @ <b>${formatPrice(setup.rejection_price)}</b>\n`
-      : `${htfTimeframe} ${levelLabel} (${formatPrice(setup.htf_zone.low)} – ${formatPrice(setup.htf_zone.high)})\n`;
+  const tfParts = arrowCascade.split("→");
+  const firstTf = tfParts[0]?.trim() || "D1";
+  const secondTf = tfParts[1]?.trim() || "H4";
 
-  const breakoutLine =
-    `<b>${ltfTimeframe} breakout</b> broke pullback @ <b>${formatPrice(setup.ebo.broken_pullback_level)}</b> ` +
-    `· closed <b>${setup.ebo.date}</b> (Close: <b>${formatPrice(setup.ebo.close)}</b>)`;
+  const klPrice =
+    setup?.rejection_price ??
+    (setup?.htf_zone ? (isBullish ? setup.htf_zone.low : setup.htf_zone.high) : null);
+  const klTypeText = setup?.htf_level_type
+    ? `${String(setup.htf_level_type).toLowerCase()} KL`
+    : "KL";
 
-  const metaLines = [
-    `Cause level formed ${setup.htf_level_formed} · tapped ${setup.htf_contact_date}`,
-    setup.pullback
-      ? `Pullback level formed ${setup.pullback.date} @ ${formatPrice(setup.pullback.level)}`
-      : null
+  const rejectedLine =
+    klPrice !== null && klPrice !== undefined
+      ? `Rejected at ${klTypeText} @ <b>${formatPrice(klPrice)}</b>`
+      : null;
+
+  const rejectedOnLine = setup?.htf_contact_date
+    ? `Rejected on: <b>${formatBreakDate12h(setup.htf_contact_date)}</b>`
+    : null;
+
+  const keyLevelLine = setup?.htf_level_formed
+    ? `Key level: formed <b>${formatBreakDate12h(setup.htf_level_formed)}</b>${setup?.is_fresh_kl ? " (fresh)" : ""}`
+    : null;
+
+  const boLine =
+    setup?.ebo
+      ? `${boLabel} confirmed: <b>${boLabel} @ ${formatPrice(boPrice)}</b> (${secondTf} open: <b>${formatBreakDate12h(setup.ebo.date)}</b>)`
+      : null;
+
+  const trendLine =
+    context.d1Bias && context.d1Bias !== "NEUTRAL"
+      ? `Trend (${firstTf}): <b>${
+          (isBullish ? "BULLISH" : "BEARISH") === context.d1Bias
+            ? `aligned with ${firstTf}`
+            : `against the ${firstTf} trend`
+        }</b>`
+      : `Trend (${firstTf}): <b>no ${firstTf} trend confirmed yet</b>`;
+
+  const weeklyBoLine =
+    arrowCascade === "D1→H4"
+      ? context.w1Bias && context.d1Bias && context.w1Bias !== "NEUTRAL" && context.d1Bias !== "NEUTRAL"
+        ? `Weekly BO: <b>${
+            context.w1Bias === context.d1Bias
+              ? "aligned in the same direction as the Daily BO"
+              : "not aligned in same direction as the Daily BO"
+          }</b>`
+        : `Weekly BO: <b>no W1 or D1 BO yet</b>`
+      : null;
+
+  const nextDayLine =
+    context.nextDayRulePassed === true
+      ? `✅ Next Day Rule`
+      : null;
+
+  const erlLine =
+    context.erlTaken
+      ? `⚠️ ERL taken @ <b>${formatPrice(context.erlTaken.price)}</b>`
+      : null;
+
+  return [
+    `<b>${badge} ${sideLabel} — ${symbol} · ${arrowCascade}</b>`,
+    "",
+    rejectedLine,
+    rejectedOnLine,
+    keyLevelLine,
+    boLine,
+    "",
+    trendLine,
+    weeklyBoLine,
+    nextDayLine,
+    erlLine,
+    "",
+    `Sent ${formatWatTimestamp()}`,
+    "",
+    `<i>⚠️ Not an entry signal. Bias only — wait for your entry model.</i>`
   ]
-    .filter(Boolean)
-    .map(line => `<i>${line}</i>`)
+    .filter(line => line !== null && line !== undefined)
     .join("\n");
-
-  const alignmentLine =
-    context.w1Bias && context.d1Bias
-      ? `\n\nW1 ${context.w1Bias} · D1 ${context.d1Bias} — ` +
-        `${context.w1Bias === context.d1Bias ? "W/D ALIGNED · CONTINUATION" : "W/D CONFLICTING · REVERSAL"}`
-      : "";
-
-  const nextDayRuleLine = context.nextDayRule
-    ? `\nNEXT DAY RULE: ${context.nextDayRule}`
-    : "";
-
-  return (
-    `<b>${badge} ${directionWord} STORYLINE CONFIRMED — ${symbol} · ${cascadeLabel}</b>\n` +
-    `<b>${breakoutKind}</b>\n\n` +
-    `${rejectionLine}` +
-    `${breakoutLine}\n\n` +
-    `${metaLines}` +
-    `${alignmentLine}` +
-    `${nextDayRuleLine}\n` +
-    `Sent ${formatWatTimestamp()}\n\n` +
-    `Not an entry signal — bias context only.`
-  );
 }
-
+  
 async function recordStorylineEvent(chatId, symbol, cascade, ebo, { suppressAlert = false } = {}) {
   const eventKey = `${chatId}:${symbol}:${cascade}:${ebo.type}:${ebo.date}`;
   if (sentAlertKeys.has(eventKey)) {
@@ -3873,39 +3910,55 @@ const rawH4 = await getMarketCandles(symbol, "4h", 150);
           setup.ebo,
           { suppressAlert: isInitialSeedRun }
         );
-        if (shouldAlert) {
-          await sendMessage(
-            chatId,
-                      buildCascadeAlertMessage(symbol, "W1 > D1", setup, {
-            w1Bias: data.w1Bias,
-            d1Bias: data.d1Bias,
-            nextDayRule: data.nextDayRule
-          }),
-            buildStorylineInlineKeyboard(symbol)
-          );
-        }
-      }
+        
+     if (shouldAlert) {
+      const nextDayRulePassed = evaluateNextDayRule(
+        { datetime: setup.htf_contact_date },
+        setup.ebo ? { datetime: setup.ebo.date } : null
+      );
+      const erlTaken = detectErlTakenBeforeBreakClose(
+        data.d1Candles || [],
+        setup.ebo?.type?.startsWith("BULLISH") ? "BULLISH" : "BEARISH",
+        setup.ebo ? { datetime: setup.ebo.date, close: setup.ebo.close } : null
+      );
 
-            const d1H4Confirmed = (data.d1ToH4?.all_setups || []).filter(s => s.ebo);
-      for (const setup of d1H4Confirmed) {
-        const shouldAlert = await recordStorylineEvent(
-          chatId,
-          symbol,
-          "D1 > H4",
-          setup.ebo,
-          { suppressAlert: isInitialSeedRun }
-        );
-        if (shouldAlert) {
-          await sendMessage(
-            chatId,
-            buildCascadeAlertMessage(symbol, "D1 > H4", setup, {
-              w1Bias: data.w1Bias,
-              d1Bias: data.d1Bias,
-              nextDayRule: data.nextDayRule
-            }),
-            buildStorylineInlineKeyboard(symbol)
-          );
+      await sendMessage(
+        chatId,
+        buildCascadeAlertMessage(symbol, "W1 > D1", setup, {
+          w1Bias: data.w1Bias,
+          d1Bias: data.d1Bias,
+          nextDayRule: data.nextDayRule,
+          nextDayRulePassed,
+          erlTaken
+        }),
+        buildStorylineInlineKeyboard(symbol)
+      );
+     }
         }
+
+                if (shouldAlert) {
+      const nextDayRulePassed = evaluateNextDayRule(
+        { datetime: setup.htf_contact_date },
+        setup.ebo ? { datetime: setup.ebo.date } : null
+      );
+      const erlTaken = detectErlTakenBeforeBreakClose(
+        data.h4Candles || [],
+        setup.ebo?.type?.startsWith("BULLISH") ? "BULLISH" : "BEARISH",
+        setup.ebo ? { datetime: setup.ebo.date, close: setup.ebo.close } : null
+      );
+
+      await sendMessage(
+        chatId,
+        buildCascadeAlertMessage(symbol, "D1 > H4", setup, {
+          w1Bias: data.w1Bias,
+          d1Bias: data.d1Bias,
+          nextDayRule: data.nextDayRule,
+          nextDayRulePassed,
+          erlTaken
+        }),
+        buildStorylineInlineKeyboard(symbol)
+      );
+                 }
       }
 
       if (data.liveTapH4Break && data.d1Break && data.activeTap && data.activeBias) {
