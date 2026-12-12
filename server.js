@@ -2619,13 +2619,6 @@ const isAtOrAfterTap = evDate => {
           datetime: dt
         };
           }
-    }
-
-    return null;
-  }
-    fullMessage,
-    compactLine
-  };
   
     let h4Confirmed = null;
   if (d1State.hasBreak && activeRetestTap && Array.isArray(h4Candles) && Number.isFinite(effectiveTapTs)) {
@@ -4701,7 +4694,13 @@ try {
   console.warn("Daily summary / H4 monitor paused (Supabase unreachable):", dbErr.message);
   return;
 }
-  
+      } catch (dbErr) {
+      console.warn("Daily summary / H4 monitor paused (Supabase unreachable):", dbErr.message);
+      return;
+    }
+
+    if (!Array.isArray(rows)) return;
+    
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const groupedBySymbol = new Map();
   for (const row of rows) {
