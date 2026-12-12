@@ -4688,19 +4688,15 @@ function evaluateH4BreakoutConfirmation(h4Candles, dailySummarySetup) {
 
 async function runWatchlistDailySummaryAndH4Monitor(chatIds = null) {
   let rows;
-try {
-  rows = await databaseRequest("watchlist?is_active=eq.true&select=symbol,chat_id");
-} catch (dbErr) {
-  console.warn("Daily summary / H4 monitor paused (Supabase unreachable):", dbErr.message);
-  return;
-}
-      } catch (dbErr) {
-      console.warn("Daily summary / H4 monitor paused (Supabase unreachable):", dbErr.message);
-      return;
-    }
+  try {
+    rows = await databaseRequest("watchlist?is_active=eq.true&select=symbol,chat_id");
+  } catch (dbErr) {
+    console.warn("Daily summary / H4 monitor paused (Supabase unreachable):", dbErr.message);
+    return;
+  }
 
-    if (!Array.isArray(rows)) return;
-    
+  if (!Array.isArray(rows)) return;
+   
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const groupedBySymbol = new Map();
   for (const row of rows) {
