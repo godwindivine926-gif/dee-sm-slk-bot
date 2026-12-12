@@ -2762,9 +2762,10 @@ const isAtOrAfterTap = evDate => {
     alignedBias,
     weeklyTarget,
     dailyTarget,
-    fullMessage,
+        fullMessage,
     compactLine
   };
+}
   
 function extractPairFromText(text = "") {
   const cleaned = String(text).toUpperCase();
@@ -2783,13 +2784,13 @@ function extractPairFromText(text = "") {
   ];
 
   for (const sym of knownCompact) {
-    if (new RegExp(`\\b${sym}\\b`).test(cleaned)) {
+        if (new RegExp(`\\b${sym}\\b`).test(cleaned)) {
       return normalizeSymbol(sym);
     }
   }
   return null;
 }
-
+    
 async function buildWatchlistAlignmentOverview(chatId, title = "WATCHLIST MTF OVERVIEW") {
   const rows = await databaseRequest(
     `watchlist?chat_id=eq.${chatId}&is_active=eq.true&select=symbol`
