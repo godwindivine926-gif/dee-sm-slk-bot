@@ -2626,9 +2626,6 @@ const isAtOrAfterTap = evDate => {
     fullMessage,
     compactLine
   };
-}
-
-function extractPairFromText(text = "") {
   
     let h4Confirmed = null;
   if (d1State.hasBreak && activeRetestTap && Array.isArray(h4Candles) && Number.isFinite(effectiveTapTs)) {
