@@ -2609,7 +2609,7 @@ const isAtOrAfterTap = evDate => {
         ? close > latestPriorSwing.level
         : close < latestPriorSwing.level;
 
-          if (brokeBody) {
+                    if (brokeBody) {
         return {
           type: "H4 EBO",
           kind: "EXTERNAL_BO",
@@ -2618,7 +2618,9 @@ const isAtOrAfterTap = evDate => {
           level: latestPriorSwing.level,
           datetime: dt
         };
-          }
+      }
+    }
+  }
   
     let h4Confirmed = null;
   if (d1State.hasBreak && activeRetestTap && Array.isArray(h4Candles) && Number.isFinite(effectiveTapTs)) {
