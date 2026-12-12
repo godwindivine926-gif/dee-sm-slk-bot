@@ -2972,12 +2972,12 @@ async function handleNaturalConversation(chatId, rawText) {
     return true;
   }
 
-  await sendMessage(
+    await sendMessage(
     chatId,
     `I'm on deck—send a pair like <code>EURUSD</code>, ask <i>"which pair are we trading today?"</i> or <i>"which pair are we trading this week?"</i>, or use <code>/help</code>.`
   );
   return true;
-  
+}
 
 async function buildTradingPlanByScope(chatId, scope = "today") {
   const rows = await databaseRequest(
@@ -4028,16 +4028,18 @@ const rawH4 = await getMarketCandles(symbol, "4h", 150);
             : null;
         
                    marketCache.set(symbol, {
-          w1ToD1,
-          d1ToH4,
-          w1Bias,
-          d1Bias,
-          nextDayRule,
-          activeBias,
-          d1Break: d1BreakForMonitor,
-          activeTap: activeTapForMonitor,
-          liveTapH4Break
-        });
+  w1ToD1,
+  d1ToH4,
+  w1Bias,
+  d1Bias,
+  nextDayRule,
+  activeBias,
+  d1Break: d1BreakForMonitor,
+  activeTap: activeTapForMonitor,
+  liveTapH4Break,
+  d1Candles,
+  h4Candles
+});
               } catch (err) {
         console.error(`Monitor fetch error for ${symbol}:`, err.message);
       }
@@ -4086,31 +4088,45 @@ const rawH4 = await getMarketCandles(symbol, "4h", 150);
      }
         }
 
-                if (shouldAlert) {
-      const nextDayRulePassed = evaluateNextDayRule(
-        { datetime: setup.htf_contact_date },
-        setup.ebo ? { datetime: setup.ebo.date } : null
-      );
-      const erlTaken = detectErlTakenBeforeBreakClose(
-        data.h4Candles || [],
-        setup.ebo?.type?.startsWith("BULLISH") ? "BULLISH" : "BEARISH",
-        setup.ebo ? { datetime: setup.ebo.date, close: setup.ebo.close } : null
-      );
+                   const d1H4Confirmed = (data.d1ToH4?.all_setups || []).filter(s => s.ebo);
+   for (const setup of d1H4Confirmed) {
+     const shouldAlert = await recordStorylineEvent(
+       chatId,
+       symbol,
+       "D1 > H4",
+       setup.ebo,
+       { suppressAlert: isInitialSeedRun }
+     );
 
-      await sendMessage(
-        chatId,
-        buildCascadeAlertMessage(symbol, "D1 > H4", setup, {
-          w1Bias: data.w1Bias,
-          d1Bias: data.d1Bias,
-          nextDayRule: data.nextDayRule,
-          nextDayRulePassed,
-          erlTaken
-        }),
-        buildStorylineInlineKeyboard(symbol)
-      );
-                 }
-      }
+     if (shouldAlert) {
+       const userSettings = await getAlertSettings(chatId);
+       const nextDayRulePassed = evaluateNextDayRule(
+         { datetime: setup.htf_contact_date },
+         setup.ebo ? { datetime: setup.ebo.date } : null
+       );
+       const erlTaken = detectErlTakenBeforeBreakClose(
+         data.h4Candles || [],
+         setup.ebo?.type?.startsWith("BULLISH") ? "BULLISH" : "BEARISH",
+         setup.ebo ? { datetime: setup.ebo.date, close: setup.ebo.close } : null
+       );
+       const alertContext = {
+         w1Bias: data.w1Bias,
+         d1Bias: data.d1Bias,
+         nextDayRule: data.nextDayRule,
+         nextDayRulePassed,
+         erlTaken
+       };
 
+       if (shouldDeliverSetupForSettings(setup, "D1 > H4", alertContext, userSettings)) {
+         await sendMessage(
+           chatId,
+           buildCascadeAlertMessage(symbol, "D1 > H4", setup, alertContext),
+           buildStorylineInlineKeyboard(symbol)
+         );
+       }
+     }
+   }
+      
       if (data.liveTapH4Break && data.d1Break && data.activeTap && data.activeBias) {
         const liveKey = `${chatId}:${symbol}:LIVE_D1_TAP_H4_BO:${data.d1Break.datetime}:${data.activeTap.datetime}:${data.liveTapH4Break.datetime}`;
         if (!sentAlertKeys.has(liveKey)) {
