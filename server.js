@@ -812,7 +812,72 @@ function detectDailyKeyLevels(candles) {
 
   return levels;
 }
+function isFreshKeyLevel(candles, level, beforeIndex) {
+  if (!Array.isArray(candles) || !level) return false;
+  const startIdx = Number(level.formation_index) + 1;
+  const endIdx = Math.min(candles.length - 1, Number(beforeIndex));
+  if (!Number.isFinite(startIdx) || !Number.isFinite(endIdx) || startIdx >= endIdx) {
+    return true;
+  }
 
+  for (let i = startIdx; i < endIdx; i++) {
+    const high = Number(candles[i].high);
+    const low = Number(candles[i].low);
+    if (!Number.isFinite(high) || !Number.isFinite(low)) continue;
+    if (high >= Number(level.low) && low <= Number(level.high)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function detectErlTakenBeforeBreakClose(candles, bias, breakCandle) {
+  if (!Array.isArray(candles) || candles.length < 3 || !breakCandle) return null;
+  if (bias !== "BULLISH" && bias !== "BEARISH") return null;
+
+  const breakTime = breakCandle.datetime || breakCandle.date;
+  const breakIdx = breakTime
+    ? candles.findIndex(c => String(c.datetime || c.date) === String(breakTime))
+    : candles.length - 1;
+  const effectiveIdx = breakIdx > 1 ? breakIdx : candles.length - 1;
+
+  const pullbackSlice = candles.slice(Math.max(0, effectiveIdx - 6), effectiveIdx);
+  if (!pullbackSlice.length) return null;
+
+  const breakClose = Number(breakCandle.close);
+  if (!Number.isFinite(breakClose)) return null;
+
+  if (bias === "BULLISH") {
+    const erlHigh = Math.max(...pullbackSlice.map(c => Number(c.high)).filter(Number.isFinite));
+    if (Number.isFinite(erlHigh) && breakClose >= erlHigh) {
+      return { price: erlHigh, side: "HIGH" };
+    }
+  } else {
+    const erlLow = Math.min(...pullbackSlice.map(c => Number(c.low)).filter(Number.isFinite));
+    if (Number.isFinite(erlLow) && breakClose <= erlLow) {
+      return { price: erlLow, side: "LOW" };
+    }
+  }
+
+  return null;
+}
+function evaluateNextDayRule(rejectOrTapCandle, breakoutCandle) {
+  if (!rejectOrTapCandle || !breakoutCandle) return null;
+
+  const tapStart = rejectOrTapCandle.datetime || rejectOrTapCandle.date;
+  const boStart = breakoutCandle.datetime || breakoutCandle.date;
+  if (!tapStart || !boStart) return null;
+
+  const tapMs = toTimestampMs(tapStart, false);
+  const boMs = toTimestampMs(boStart, false);
+  if (!Number.isFinite(tapMs) || !Number.isFinite(boMs)) return null;
+
+  // Daily candle closes ~24h after open; H4 closes ~4h after open
+  const isDaily = /^\d{4}-\d{2}-\d{2}$/.test(String(tapStart).trim());
+  const estimatedCloseMs = tapMs + (isDaily ? 24 * 60 * 60 * 1000 : 4 * 60 * 60 * 1000);
+
+  return boMs >= estimatedCloseMs;
+}
 function detectDailyKeyLevelReactions(candles, levels) {
   const reactions = [];
   const seen = new Set();
