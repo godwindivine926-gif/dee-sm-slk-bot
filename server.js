@@ -3050,30 +3050,35 @@ app.post("/webhook", async (req, res) => {
   let chatId = null;
 
   try {
-    const callbackQuery = req.body?.callback_query;
+        const callbackQuery = req.body?.callback_query;
     if (callbackQuery && callbackQuery.data) {
       chatId = parseChatId(callbackQuery.message.chat.id);
+
+      if (String(callbackQuery.data).startsWith("cfg:")) {
+        const [, toggleKey] = String(callbackQuery.data).split(":");
+        const current = await getAlertSettings(chatId);
+
+        if (toggleKey in current) {
+          const updated = await saveAlertSettings(chatId, {
+            ...current,
+            [toggleKey]: !current[toggleKey]
+          });
+          await answerCallbackQuery(
+            callbackQuery.id,
+            `${toggleKey}: ${updated[toggleKey] ? "ON" : "OFF"}`
+          );
+          await sendMessage(
+            chatId,
+            formatAlertsMenuText(updated),
+            buildAlertsKeyboard(updated)
+          );
+        }
+        return;
+      }
+
       const [, action, rawSym] = String(callbackQuery.data).split(":");
       const symbol = normalizeSymbol(rawSym);
-
-      await answerCallbackQuery(callbackQuery.id, `${symbol} · ${action}`);
-
-      if (action === "break") {
-        await sendMessage(
-          chatId,
-          `<b>${symbol} — BREAK TAP DETAILS</b>\nTap a key level and wait for a completed candle-body close breaking the prior pullback.`
-        );
-        return;
-      }
-
-      if (action === "3cr") {
-        await sendMessage(
-          chatId,
-          `<b>${symbol} — 3CR TAP</b>\nCross-check reaction candle closes and zone boundaries on your chart.`
-        );
-        return;
-      }
-
+      
       if (action === "struct") {
         const rawD1 = await getMarketCandles(symbol, "1day", 150);
         const d1Candles = filterCompletedDailyCandles(rawD1).candles;
@@ -3206,6 +3211,11 @@ let argument = parts[1];
       `/weekly - Previous week's events\n` +
       `/scan - Scan pairs for W1 + D1 setups`
   );
+  return;
+    }
+    if (command === "/alerts") {
+  const settings = await getAlertSettings(chatId);
+  await sendMessage(chatId, formatAlertsMenuText(settings), buildAlertsKeyboard(settings));
   return;
     }
     
@@ -3656,6 +3666,140 @@ function formatWatTimestamp(referenceDate = new Date()) {
 
   return `${wat.year}-${wat.month}-${wat.day} ${hours12}:${wat.minutes} ${period} WAT`;
 }
+  const DEFAULT_ALERT_SETTINGS = Object.freeze({
+  internalBo: false,
+  againstTrend: false,
+  weeklyBoAligned: true
+});
+
+const alertSettingsByChat = new Map();
+
+function normalizeAlertSettings(raw = {}) {
+  return {
+    internalBo: Boolean(raw.internalBo ?? raw.internal_bo ?? DEFAULT_ALERT_SETTINGS.internalBo),
+    againstTrend: Boolean(raw.againstTrend ?? raw.against_trend ?? DEFAULT_ALERT_SETTINGS.againstTrend),
+    weeklyBoAligned:
+      raw.weeklyBoAligned !== undefined
+        ? Boolean(raw.weeklyBoAligned)
+        : raw.weekly_bo_aligned !== undefined
+          ? Boolean(raw.weekly_bo_aligned)
+          : DEFAULT_ALERT_SETTINGS.weeklyBoAligned
+  };
+}
+
+async function getAlertSettings(chatId) {
+  const key = String(chatId);
+  if (alertSettingsByChat.has(key)) {
+    return alertSettingsByChat.get(key);
+  }
+
+  try {
+    const rows = await databaseRequest(
+      `bot_alert_settings?chat_id=eq.${parseChatId(chatId)}&limit=1`
+    );
+    if (Array.isArray(rows) && rows.length > 0) {
+      const normalized = normalizeAlertSettings(rows[0]);
+      alertSettingsByChat.set(key, normalized);
+      return normalized;
+    }
+  } catch (err) {
+    // Table may not exist yet; keep in-memory defaults
+  }
+
+  const fallback = { ...DEFAULT_ALERT_SETTINGS };
+  alertSettingsByChat.set(key, fallback);
+  return fallback;
+}
+
+async function saveAlertSettings(chatId, nextSettings) {
+  const normalized = normalizeAlertSettings(nextSettings);
+  alertSettingsByChat.set(String(chatId), normalized);
+
+  try {
+    await databaseRequest("bot_alert_settings?on_conflict=chat_id", "POST", {
+      chat_id: parseChatId(chatId),
+      internal_bo: normalized.internalBo,
+      against_trend: normalized.againstTrend,
+      weekly_bo_aligned: normalized.weeklyBoAligned
+    });
+  } catch (err) {
+    // Safe fallback if optional table is absent
+  }
+
+  return normalized;
+}
+
+function buildAlertsKeyboard(settings) {
+  return {
+    inline_keyboard: [
+      [
+        {
+          text: `${settings.internalBo ? "✅" : "⬜"} Internal BO`,
+          callback_data: "cfg:internalBo"
+        }
+      ],
+      [
+        {
+          text: `${settings.againstTrend ? "✅" : "⬜"} Against-Trend Alerts`,
+          callback_data: "cfg:againstTrend"
+        }
+      ],
+      [
+        {
+          text: `${settings.weeklyBoAligned ? "✅" : "⬜"} Weekly BO Aligned Only`,
+          callback_data: "cfg:weeklyBoAligned"
+        }
+      ]
+    ]
+  };
+}
+
+function formatAlertsMenuText(settings) {
+  return (
+    `<b>🔔 ALERT FILTERS (/alerts)</b>\n\n` +
+    `• <b>Internal BO:</b> <code>${settings.internalBo ? "ON" : "OFF"}</code> <i>(earlier turning-point break after KL)</i>\n` +
+    `• <b>Against-Trend Alerts:</b> <code>${settings.againstTrend ? "ON" : "OFF"}</code> <i>(alerts opposing confirmed HTF trend)</i>\n` +
+    `• <b>Weekly BO Aligned Only:</b> <code>${settings.weeklyBoAligned ? "ON" : "OFF"}</code> <i>(for D1→H4, require W1 & D1 same direction)</i>\n\n` +
+    `<i>Tap a button below to toggle.</i>`
+  );
+}
+
+function shouldDeliverSetupForSettings(setup, cascadeLabel, context = {}, settings = DEFAULT_ALERT_SETTINGS) {
+  const isBullish = String(setup?.ebo?.type || "").startsWith("BULLISH");
+  const setupBias = isBullish ? "BULLISH" : "BEARISH";
+  const isInternal =
+    String(setup?.ebo?.type || "").includes("INT") ||
+    String(setup?.breakout_kind || "").toUpperCase().includes("INTERNAL");
+
+  if (isInternal && !settings.internalBo) {
+    return false;
+  }
+
+  if (
+    !settings.againstTrend &&
+    context.d1Bias &&
+    context.d1Bias !== "NEUTRAL" &&
+    setupBias !== context.d1Bias
+  ) {
+    return false;
+  }
+
+  const arrowCascade = String(cascadeLabel || "").replace(/\s*>\s*/g, "→");
+  if (
+    arrowCascade === "D1→H4" &&
+    settings.weeklyBoAligned &&
+    context.w1Bias &&
+    context.d1Bias &&
+    context.w1Bias !== "NEUTRAL" &&
+    context.d1Bias !== "NEUTRAL" &&
+    context.w1Bias !== context.d1Bias
+  ) {
+    return false;
+  }
+
+  return true;
+}
+  
 function buildCascadeAlertMessage(symbol, cascadeLabel, setup, context = {}) {
   const isBullish = String(setup?.ebo?.type || "").startsWith("BULLISH");
   const sideLabel = isBullish ? "BUY" : "SELL";
