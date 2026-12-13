@@ -3468,10 +3468,14 @@ if (command === "/check") {
       return;
     }
     
-  if (!lowerText.startsWith("/")) {
-      const handled = await handleNaturalConversation(chatId, message.text);
-      if (handled) return;
-        }
+    if (!lowerText.startsWith("/")) {
+    const handled = await handleNaturalConversation(chatId, message.text);
+    if (handled) return;
+  }
+  } catch (err) {
+    console.error("Webhook error:", err && err.message ? err.message : err);
+  }
+});
 
   // =====================================
 // TEST ENDPOINTS
