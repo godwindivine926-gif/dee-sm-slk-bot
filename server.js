@@ -3234,8 +3234,7 @@ let argument = parts[1];
   );
   return;
 }
-
-    if (command === "/scan") {
+        if (command === "/scan") {
       if (isMarketScannerRunning) {
         await sendMessage(
           chatId,
@@ -3262,7 +3261,7 @@ let argument = parts[1];
       });
 
       return;
-    }
+        }
     
     if (command === "/bias" || command === "/bais") {
       if (argument) {
