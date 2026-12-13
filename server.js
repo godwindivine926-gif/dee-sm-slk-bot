@@ -4001,7 +4001,10 @@ const rawH4 = await getMarketCandles(symbol, "4h", 150);
               })
             : null;
 
-        const d1BreakForMonitor = d1StateForMonitor?.latestBreak || null;
+        const d1BreakForMonitor =
+  d1StateForMonitor && d1StateForMonitor.latestBreak
+    ? d1StateForMonitor.latestBreak
+    : null;
         const liveD1Candles = buildLiveD1CandlesWithDeveloping(rawD1, d1Candles);
         const activeTapForMonitor = d1BreakForMonitor
           ? d1StateForMonitor?.retestTap ||
