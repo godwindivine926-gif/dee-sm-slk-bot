@@ -4200,8 +4200,8 @@ function shuffleMarketUniverse(list) {
   return arr;
 }
 
-const MARKET_SCAN_TARGET_COUNT = 15;
-const MARKET_SCAN_PAIR_DELAY_MS = 90000;
+const MARKET_SCAN_TARGET_COUNT = 10;
+const MARKET_SCAN_PAIR_DELAY_MS = 75000;
 
 let isMarketScannerRunning = false;
 let lastWeeklyAutoScanKey = null;
@@ -4326,7 +4326,8 @@ async function getActiveTargetChatIds() {
 }
 
 async function runPacedMarketScan({
-  targetCount = MARKET_SCAN_TARGET_COUNT,
+  console.log("[SCAN] Started:", triggerLabel, { targetCount, paceMs, allowWeekend });
+targetCount = MARKET_SCAN_TARGET_COUNT,
   paceMs = MARKET_SCAN_PAIR_DELAY_MS,
   chatIds = null,
   triggerLabel = "WEEKLY MARKET SCAN",
@@ -4345,14 +4346,16 @@ async function runPacedMarketScan({
       : await getActiveTargetChatIds();
 
     if (!recipients.length) return;
-
+    console.log("[SCAN] Recipients & universe:", { recipients: recipients.length, pool: scanList.length });
+    
     const scanList = shuffleMarketUniverse(BASE_MARKET_UNIVERSE);
 
     for (let i = 0; i < scanList.length; i++) {
       if (matchedCount >= targetCount) break;
 
       const symbol = normalizeSymbol(scanList[i]);
-
+      console.log("[SCAN] Checking pair:", symbol, { matchedCount, targetCount });
+      
       try {
         const rawW1 = await getMarketCandles(symbol, "1week", 100);
         await new Promise(resolve => setTimeout(resolve, 8500));
@@ -4424,7 +4427,7 @@ async function runPacedMarketScan({
           }
         }
       } catch (err) {
-        console.error(`Market scan failed for ${symbol}:`, err.message);
+        console.warn("[SCAN] Error on pair:", symbol, err && err.message ? err.message : err);
       }
       
       if (matchedCount < targetCount && i < scanList.length - 1) {
@@ -4445,6 +4448,7 @@ async function runPacedMarketScan({
     }
   } finally {
     isMarketScannerRunning = false;
+    console.log("[SCAN] Finished:", { matchedCount, sentPairs });
   }
 }
 
