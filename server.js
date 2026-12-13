@@ -3471,7 +3471,6 @@ if (command === "/check") {
       const handled = await handleNaturalConversation(chatId, message.text);
       if (handled) return;
     }
-});
       
 // =====================================
 // TEST ENDPOINTS
