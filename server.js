@@ -3244,6 +3244,8 @@ let argument = parts[1];
 
     if (command === "/scan") {
   if (isMarketScannerRunning) {
+        if (command === "/scan") {
+  if (isMarketScannerRunning) {
     await sendMessage(
       chatId,
       "⏳ A market scan is already in progress. Please wait a moment for the results."
@@ -3262,13 +3264,14 @@ let argument = parts[1];
     targetCount: MARKET_SCAN_TARGET_COUNT,
     paceMs: MARKET_SCAN_PAIR_DELAY_MS,
     chatIds: [chatId],
-    triggerLabel: "MARKET SCAN"
+    triggerLabel: "MARKET SCAN",
+    allowWeekend: true
   }).catch(err => {
     console.error("Manual /scan error:", err.message);
   });
 
   return;
-    }
+        }
     
     if (command === "/bias" || command === "/bais") {
       if (argument) {
