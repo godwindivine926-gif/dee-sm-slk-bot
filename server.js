@@ -3215,6 +3215,7 @@ let argument = parts[1];
       `/pause - Pause monitoring\n` +
       `/resume - Resume monitoring\n` +
       `/weekly - Previous week's events\n` +
+    `/alerts - Configure alert filters\n` +
       `/scan - Scan pairs for W1 + D1 setups`
   );
   return;
@@ -4112,7 +4113,3 @@ app.listen(LISTEN_PORT, "0.0.0.0", () => {
   console.log(`DEE SM SLK BOT running on port ${LISTEN_PORT}`);
   startWatchlistMonitor();
 });
-        
-    
-    
-  
