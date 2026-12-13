@@ -2558,13 +2558,9 @@ const isAtOrAfterTap = evDate => {
     const evTs = toTimestampMs(evDate, false);
     return Number.isFinite(evTs) ? evTs >= bodyTapTs : true;
   };
-
   function findLatestBodyBreakAfterTap(candles, bias, afterTs = null) {
-      const afterMs = afterTs === null || afterTs === undefined ? NaN : toTimestampMs(afterTs, false);
-  if (!Number.isFinite(afterMs)) return null;
-    const isBull = bias === "BULLISH";
-    const isBear = bias === "BEARISH";
-    if (!isBull && !isBear) return null;
+    const afterMs = afterTs === null || afterTs === undefined ? NaN : toTimestampMs(afterTs, false);
+    if (!Number.isFinite(afterMs) || !Array.isArray(candles) || candles.length < 3) return null;
 
     const bodySwings = [];
     for (let i = 1; i < candles.length - 1; i++) {
@@ -2581,59 +2577,56 @@ const isAtOrAfterTap = evDate => {
       const currBot = Math.min(Number(curr.open), Number(curr.close));
       const nextBot = Math.min(Number(next.open), Number(next.close));
 
-      if (
-        isBull &&
-        Number.isFinite(prevTop) &&
-        Number.isFinite(currTop) &&
-        Number.isFinite(nextTop) &&
-        currTop >= prevTop &&
-        currTop >= nextTop
-      ) {
+      if ([prevTop, currTop, nextTop].every(Number.isFinite) && currTop >= prevTop && currTop >= nextTop) {
         bodySwings.push({ type: "BODY_HIGH", index: i, level: currTop, date: dt });
       }
 
-      if (
-        isBear &&
-        Number.isFinite(prevBot) &&
-        Number.isFinite(currBot) &&
-        Number.isFinite(nextBot) &&
-        currBot <= prevBot &&
-        currBot <= nextBot
-      ) {
+      if ([prevBot, currBot, nextBot].every(Number.isFinite) && currBot <= prevBot && currBot <= nextBot) {
         bodySwings.push({ type: "BODY_LOW", index: i, level: currBot, date: dt });
       }
     }
 
-    if (bodySwings.length === 0) return null;
+    let latestBreak = null;
 
     for (let i = 1; i < candles.length; i++) {
       const c = candles[i];
       const dt = c.datetime || c.date;
-          const cTs = dt ? toTimestampMs(dt, false) : NaN;
-    if (!Number.isFinite(cTs) || cTs < afterMs) continue;
+      const cTs = dt ? toTimestampMs(dt, false) : NaN;
+      if (!Number.isFinite(cTs) || cTs < afterMs) continue;
 
       const close = Number(c.close);
       if (!Number.isFinite(close)) continue;
 
-      const priorSwings = bodySwings.filter(sw => sw.index < i);
-      if (priorSwings.length === 0) continue;
+      const priorHighs = bodySwings.filter(sw => sw.type === "BODY_HIGH" && sw.index < i);
+      const priorLows = bodySwings.filter(sw => sw.type === "BODY_LOW" && sw.index < i);
 
-      const latestPriorSwing = priorSwings[priorSwings.length - 1];
-      const brokeBody = isBull
-        ? close > latestPriorSwing.level
-        : close < latestPriorSwing.level;
+      const brokenHigh = priorHighs.length ? priorHighs[priorHighs.length - 1] : null;
+      const brokenLow = priorLows.length ? priorLows[priorLows.length - 1] : null;
 
-                    if (brokeBody) {
-        return {
+      if (brokenHigh && close > brokenHigh.level) {
+        latestBreak = {
           type: "H4 EBO",
           kind: "EXTERNAL_BO",
-          bias: isBull ? "BULLISH" : "BEARISH",
+          bias: "BULLISH",
           price: close,
-          level: latestPriorSwing.level,
+          level: brokenHigh.level,
+          datetime: dt
+        };
+      }
+
+      if (brokenLow && close < brokenLow.level) {
+        latestBreak = {
+          type: "H4 EBO",
+          kind: "EXTERNAL_BO",
+          bias: "BEARISH",
+          price: close,
+          level: brokenLow.level,
           datetime: dt
         };
       }
     }
+
+    return latestBreak;
   }
   
     let h4Confirmed = null;
