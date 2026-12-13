@@ -2631,8 +2631,8 @@ const isAtOrAfterTap = evDate => {
   
     let h4Confirmed = null;
   if (d1State.hasBreak && activeRetestTap && Array.isArray(h4Candles) && Number.isFinite(effectiveTapTs)) {
-    const afterTapBreak = findH4BreakAfterTap(h4Candles, d1Bias, effectiveTapTs);
-
+    const afterTapBreak = findLatestBodyBreakAfterTap(h4Candles, d1Bias, effectiveTapTs);
+    
     const fallbackH4Break =
       !afterTapBreak && typeof evaluateH4BreakoutInDirection === "function"
         ? evaluateH4BreakoutInDirection(h4Candles, d1Bias, effectiveTapTs)
@@ -3466,20 +3466,13 @@ if (command === "/check") {
       await sendMessage(chatId, newWeekMsg, buildStorylineInlineKeyboard("GBPUSD"));
       return;
     }
-        if (!lowerText.startsWith("/")) {
+    
+  if (!lowerText.startsWith("/")) {
       const handled = await handleNaturalConversation(chatId, message.text);
       if (handled) return;
-        }
-    
-  } catch (error) {
-    console.error("Webhook error:", error.response?.data || error.message);
-
-    if (chatId) {
-      await sendMessage(chatId, "Something went wrong processing that command.");
     }
-  }
 });
-
+      
 // =====================================
 // TEST ENDPOINTS
 // =====================================
