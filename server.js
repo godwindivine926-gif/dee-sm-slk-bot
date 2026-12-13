@@ -4805,7 +4805,6 @@ async function runWatchlistDailySummaryAndH4Monitor(chatIds = null) {
   }
             }
           }
-        }
       } catch (err) {
         console.warn("[SCAN] Error on pair:", symbol, err && err.message ? err.message : err);
       }
