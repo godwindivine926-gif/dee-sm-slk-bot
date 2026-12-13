@@ -4200,8 +4200,8 @@ function shuffleMarketUniverse(list) {
   return arr;
 }
 
-const MARKET_SCAN_TARGET_COUNT = 15;
-const MARKET_SCAN_PAIR_DELAY_MS = 90000;
+const MARKET_SCAN_TARGET_COUNT = 10;
+const MARKET_SCAN_PAIR_DELAY_MS = 75000;
 
 let isMarketScannerRunning = false;
 let lastWeeklyAutoScanKey = null;
