@@ -2631,8 +2631,8 @@ const isAtOrAfterTap = evDate => {
   
     let h4Confirmed = null;
   if (d1State.hasBreak && activeRetestTap && Array.isArray(h4Candles) && Number.isFinite(effectiveTapTs)) {
-    const afterTapBreak = findLatestBodyBreakAfterTap(h4Candles, d1Bias, effectiveTapTs);
-    
+    const afterTapBreak = findH4BreakAfterTap(h4Candles, d1Bias, effectiveTapTs);
+  
     const fallbackH4Break =
       !afterTapBreak && typeof evaluateH4BreakoutInDirection === "function"
         ? evaluateH4BreakoutInDirection(h4Candles, d1Bias, effectiveTapTs)
