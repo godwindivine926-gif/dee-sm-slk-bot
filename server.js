@@ -3994,27 +3994,29 @@ const rawH4 = await getMarketCandles(symbol, "4h", 150);
           latestD1Date && latestD1Date < todayWatDate ? "✅" : "⏳";
         const activeBias = d1Bias || w1Bias || null;
         const d1StateForMonitor =
-          d1Candles.length >= 5 && activeBias
-            ? evaluateTfStoryline(d1Candles, {
-                bias: activeBias,
-                keyLevels: d1Structure?.keyLevels || []
-              })
-            : null;
+  d1Candles.length >= 5 && activeBias
+    ? evaluateTfStoryline(d1Candles, {
+        bias: activeBias,
+        keyLevels: d1Structure && d1Structure.keyLevels ? d1Structure.keyLevels : []
+      })
+    : null;
 
-        const d1BreakForMonitor =
+const d1BreakForMonitor =
   d1StateForMonitor && d1StateForMonitor.latestBreak
     ? d1StateForMonitor.latestBreak
     : null;
-        const liveD1Candles = buildLiveD1CandlesWithDeveloping(rawD1, d1Candles);
-        const activeTapForMonitor = d1BreakForMonitor
-          ? d1StateForMonitor?.retestTap ||
-            detectDevelopingD1TapAfterBreak(liveD1Candles, d1StateForMonitor, activeBias)
-          : null;
 
-        const activeTapTs = activeTapForMonitor?.datetime
-          ? toTimestampMs(activeTapForMonitor.datetime, false)
-          : null;
+const liveD1Candles = buildLiveD1CandlesWithDeveloping(rawD1, d1Candles);
+const activeTapForMonitor = d1BreakForMonitor
+  ? (d1StateForMonitor && d1StateForMonitor.retestTap) ||
+    detectDevelopingD1TapAfterBreak(liveD1Candles, d1StateForMonitor, activeBias)
+  : null;
 
+const activeTapTs =
+  activeTapForMonitor && activeTapForMonitor.datetime
+    ? toTimestampMs(activeTapForMonitor.datetime, false)
+    : null;
+        
         const liveTapH4Break =
           d1BreakForMonitor &&
           activeTapForMonitor &&
