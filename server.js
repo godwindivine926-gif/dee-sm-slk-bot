@@ -4326,8 +4326,7 @@ async function getActiveTargetChatIds() {
 }
 
 async function runPacedMarketScan({
-  console.log("[SCAN] Started:", triggerLabel, { targetCount, paceMs, allowWeekend });
-targetCount = MARKET_SCAN_TARGET_COUNT,
+  targetCount = MARKET_SCAN_TARGET_COUNT,
   paceMs = MARKET_SCAN_PAIR_DELAY_MS,
   chatIds = null,
   triggerLabel = "WEEKLY MARKET SCAN",
@@ -4335,17 +4334,24 @@ targetCount = MARKET_SCAN_TARGET_COUNT,
 } = {}) {
   if (isMarketScannerRunning) return;
   if (!allowWeekend && !isWeekdayInWat()) return;
-  
+
   isMarketScannerRunning = true;
   let matchedCount = 0;
   const sentPairs = [];
+
+  console.log("[SCAN] Started:", triggerLabel, { targetCount, paceMs, allowWeekend });
 
   try {
     const recipients = Array.isArray(chatIds) && chatIds.length > 0
       ? chatIds
       : await getActiveTargetChatIds();
 
-    if (!recipients.length) return;
+    if (!recipients.length) {
+      console.log("[SCAN] Aborted: no recipients found.");
+      return;
+    }
+
+    const scanList = shuffleMarketUniverse(BASE_MARKET_UNIVERSE);
     console.log("[SCAN] Recipients & universe:", { recipients: recipients.length, pool: scanList.length });
     
     const scanList = shuffleMarketUniverse(BASE_MARKET_UNIVERSE);
