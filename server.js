@@ -126,8 +126,19 @@ async function sendMessage(chatId, text, replyMarkup = null) {
   }
 }
 
+function buildChartUrl(symbol) {
+  const normalized = normalizeSymbol(symbol);
+  const compact = normalized.replace("/", "");
+
+  // Optional: map specific pairs to a preferred exchange prefix if desired, e.g.:
+  // if (compact === "BTCUSD") return "https://www.tradingview.com/chart/?symbol=BINANCE%3ABTCUSDT";
+
+  return `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(compact)}`;
+}
+
 function buildStorylineInlineKeyboard(symbol) {
   const compactSymbol = normalizeSymbol(symbol).replace("/", "");
+  const chartUrl = buildChartUrl(symbol);
 
   return {
     inline_keyboard: [
@@ -138,6 +149,9 @@ function buildStorylineInlineKeyboard(symbol) {
       [
         { text: "Structure", callback_data: `cb:struct:${compactSymbol}` },
         { text: "Confirmation entry", callback_data: `cb:entry:${compactSymbol}` }
+      ],
+      [
+        { text: "📈 View Chart", url: chartUrl }
       ]
     ]
   };
