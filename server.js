@@ -3236,35 +3236,33 @@ let argument = parts[1];
 }
 
     if (command === "/scan") {
-  if (isMarketScannerRunning) {
-        if (command === "/scan") {
-  if (isMarketScannerRunning) {
-    await sendMessage(
-      chatId,
-      "⏳ A market scan is already in progress. Please wait a moment for the results."
-    );
-    return;
-  }
+      if (isMarketScannerRunning) {
+        await sendMessage(
+          chatId,
+          "⏳ A market scan is already in progress. Please wait a moment for the results."
+        );
+        return;
+      }
 
-  await sendMessage(
-    chatId,
-    `🔍 <b>Starting Market Scan...</b>\n` +
-      `Scanning for W1 close/key-level setups with aligned D1 breakouts.\n` +
-      `<i>This runs paced to protect API limits—matching pairs will arrive one by one.</i>`
-  );
+      await sendMessage(
+        chatId,
+        `🔍 <b>Starting Market Scan...</b>\n` +
+          `Scanning for W1 close/key-level setups with aligned D1 breakouts.\n` +
+          `<i>This runs paced to protect API limits—matching pairs will arrive one by one.</i>`
+      );
 
-  runPacedMarketScan({
-    targetCount: MARKET_SCAN_TARGET_COUNT,
-    paceMs: MARKET_SCAN_PAIR_DELAY_MS,
-    chatIds: [chatId],
-    triggerLabel: "MARKET SCAN",
-    allowWeekend: true
-  }).catch(err => {
-    console.error("Manual /scan error:", err.message);
-  });
+      runPacedMarketScan({
+        targetCount: MARKET_SCAN_TARGET_COUNT,
+        paceMs: MARKET_SCAN_PAIR_DELAY_MS,
+        chatIds: [chatId],
+        triggerLabel: "MARKET SCAN",
+        allowWeekend: true
+      }).catch(err => {
+        console.error("Manual /scan error:", err.message);
+      });
 
-  return;
-        }
+      return;
+    }
     
     if (command === "/bias" || command === "/bais") {
       if (argument) {
@@ -4342,8 +4340,6 @@ async function runPacedMarketScan({
     const scanList = shuffleMarketUniverse(BASE_MARKET_UNIVERSE);
     console.log("[SCAN] Recipients & universe:", { recipients: recipients.length, pool: scanList.length });
     
-    const scanList = shuffleMarketUniverse(BASE_MARKET_UNIVERSE);
-
     for (let i = 0; i < scanList.length; i++) {
       if (matchedCount >= targetCount) break;
 
