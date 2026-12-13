@@ -4921,8 +4921,7 @@ function startWatchlistMonitor() {
 // =====================================
 // SERVER START
 // =====================================
-app.listen(PORT, () => {
+const PORT = Number(process.env.SERVER_PORT || process.env.PORT || 3000);
+app.listen(PORT, "0.0.0.0", () => {
   console.log(`DEE SM SLK BOT running on port ${PORT}`);
-  startWatchlistMonitor();
 });
-  
