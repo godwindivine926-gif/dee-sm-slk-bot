@@ -4314,7 +4314,7 @@ async function getActiveTargetChatIds() {
   }
 }
 
-async function runPacedMarketScan({
+  async function runPacedMarketScan({
   targetCount = MARKET_SCAN_TARGET_COUNT,
   paceMs = MARKET_SCAN_PAIR_DELAY_MS,
   chatIds = null,
@@ -4348,12 +4348,11 @@ async function runPacedMarketScan({
 
       const symbol = normalizeSymbol(scanList[i]);
       console.log("[SCAN] Checking pair:", symbol, { matchedCount, targetCount });
-      
+
       try {
         const rawW1 = await getMarketCandles(symbol, "1week", 100);
         await new Promise(resolve => setTimeout(resolve, 8500));
         const rawD1 = await getMarketCandles(symbol, "1day", 150);
-        
 
         const d1Candles = filterCompletedDailyCandles(rawD1).candles;
         const mergedW1 = mergeWeeklyCandlesWithDailyFallback(
@@ -4362,7 +4361,7 @@ async function runPacedMarketScan({
         );
         const w1Candles = prepareStorylineCandles(mergedW1, { excludeWeekends: false });
 
-                if (d1Candles.length >= 5) {
+        if (d1Candles.length >= 5) {
           const d1Structure = detectDailyStructure(d1Candles);
           const w1Setup = evaluateLastWeekCloseSetup(w1Candles, d1Structure?.keyLevels || []);
 
@@ -4386,43 +4385,43 @@ async function runPacedMarketScan({
             );
 
             if (breakMatchesBias && insideLastWeek) {
-  const newChatsForSetup = recipients.filter(recipientChatId => {
-    const perChatSetupKey = `${recipientChatId}:${symbol}:${w1Setup.weekDate}:${w1Setup.bias}:${latestBreak.type}:${latestBreak.datetime}`;
-    return !deliveredWeeklySetups.has(perChatSetupKey);
-  });
+              const newChatsForSetup = recipients.filter(recipientChatId => {
+                const perChatSetupKey = `${recipientChatId}:${symbol}:${w1Setup.weekDate}:${w1Setup.bias}:${latestBreak.type}:${latestBreak.datetime}`;
+                return !deliveredWeeklySetups.has(perChatSetupKey);
+              });
 
-  if (newChatsForSetup.length > 0) {
-    for (const recipientChatId of newChatsForSetup) {
-      const perChatSetupKey = `${recipientChatId}:${symbol}:${w1Setup.weekDate}:${w1Setup.bias}:${latestBreak.type}:${latestBreak.datetime}`;
-      deliveredWeeklySetups.add(perChatSetupKey);
-    }
+              if (newChatsForSetup.length > 0) {
+                for (const recipientChatId of newChatsForSetup) {
+                  const perChatSetupKey = `${recipientChatId}:${symbol}:${w1Setup.weekDate}:${w1Setup.bias}:${latestBreak.type}:${latestBreak.datetime}`;
+                  deliveredWeeklySetups.add(perChatSetupKey);
+                }
 
-    matchedCount += 1;
+                matchedCount += 1;
 
-    const emoji = w1Setup.bias === "BULLISH" ? "🟢" : "🔴";
-        const msg =
-      `${emoji} <b>${triggerLabel} (${matchedCount}/${targetCount}) — ${symbol}</b>\n\n` +
-      `W1: <b>${escapeHtml(w1Setup.reason)}</b> · ${formatBreakDate12h(w1Setup.weekDate)}\n` +
-      `D1: <b>${escapeHtml(latestBreak.type)}</b> @ <b>${formatPrice(latestBreak.close)}</b> · ${formatBreakDate12h(latestBreak.datetime)}\n` +
-      `Next: Watch for D1 tap & H4 ${w1Setup.bias} breakout\n\n` +
-      `Sent ${formatWatTimestamp()}\n\n` +
-      `<i>Not an entry signal — bias context only.</i>`;
+                const emoji = w1Setup.bias === "BULLISH" ? "🟢" : "🔴";
+                const msg =
+                  `${emoji} <b>${triggerLabel} (${matchedCount}/${targetCount}) — ${symbol}</b>\n\n` +
+                  `W1: <b>${escapeHtml(w1Setup.reason)}</b> · ${formatBreakDate12h(w1Setup.weekDate)}\n` +
+                  `D1: <b>${escapeHtml(latestBreak.type)}</b> @ <b>${formatPrice(latestBreak.close)}</b> · ${formatBreakDate12h(latestBreak.datetime)}\n` +
+                  `Next: Watch for D1 tap & H4 ${w1Setup.bias} breakout\n\n` +
+                  `Sent ${formatWatTimestamp()}\n\n` +
+                  `<i>Not an entry signal — bias context only.</i>`;
 
-    for (const recipientChatId of newChatsForSetup) {
-      await sendMessage(recipientChatId, msg, buildStorylineInlineKeyboard(symbol));
-    }
+                for (const recipientChatId of newChatsForSetup) {
+                  await sendMessage(recipientChatId, msg, buildStorylineInlineKeyboard(symbol));
+                }
 
-    sentPairs.push(
-      `${matchedCount}. ${emoji} <b>${symbol}</b> · ${w1Setup.bias} (${latestBreak.type} @ ${formatPrice(latestBreak.close)})`
-    );
-  }
+                sentPairs.push(
+                  `${matchedCount}. ${emoji} <b>${symbol}</b> · ${w1Setup.bias} (${latestBreak.type} @ ${formatPrice(latestBreak.close)})`
+                );
+              }
             }
           }
         }
       } catch (err) {
         console.warn("[SCAN] Error on pair:", symbol, err && err.message ? err.message : err);
       }
-      
+
       if (matchedCount < targetCount && i < scanList.length - 1) {
         await new Promise(resolve => setTimeout(resolve, paceMs));
       }
@@ -4443,9 +4442,9 @@ async function runPacedMarketScan({
     isMarketScannerRunning = false;
     console.log("[SCAN] Finished:", { matchedCount, sentPairs });
   }
-}
+  }
 
-const dailySummaryStateByPair = new Map();
+  const dailySummaryStateByPair = new Map();
 const deliveredH4Confirmations = new Set();
 
 function buildDailyBreakoutRange(d1Candles, recentD1Break) {
@@ -4588,7 +4587,7 @@ function evaluateH4BreakoutInDirection(
   if (!Array.isArray(h4Candles) || h4Candles.length < 3) return null;
   if (bias !== "BULLISH" && bias !== "BEARISH") return null;
 
-    const parseBoundMs = (val) => {
+  const parseBoundMs = (val) => {
     if (val === null || val === undefined || val === "") return NaN;
     if (typeof val === "number") {
       if (!Number.isFinite(val)) return NaN;
@@ -4616,7 +4615,7 @@ function evaluateH4BreakoutInDirection(
       // Skip H4 candles at or before a developing D1 tap timestamp
       if (Number.isFinite(minMs) && Number.isFinite(cMs) && cMs <= minMs) continue;
     }
-    
+
     if (bias === "BULLISH") {
       const priorHighs = swings
         .filter(s => s.type === "SWING_HIGH" && s.index < idx)
@@ -4691,21 +4690,21 @@ function evaluateH4BreakoutConfirmation(h4Candles, dailySummarySetup) {
 
   if (closedCandles.length === 0) return null;
 
-    const developingTapTime =
+  const developingTapTime =
     dailySummarySetup.developingTapTime ??
     dailySummarySetup.d1TapTime ??
     dailySummarySetup.tapTime ??
     null;
 
-    return evaluateH4BreakoutInDirection(
+  return evaluateH4BreakoutInDirection(
     closedCandles,
     dailySummarySetup.bias,
     dailySummarySetup.prevDayDate,
     developingTapTime
   );
-}
+      }
 
-async function runWatchlistDailySummaryAndH4Monitor(chatIds = null) {
+  async function runWatchlistDailySummaryAndH4Monitor(chatIds = null) {
   let rows;
   try {
     rows = await databaseRequest("watchlist?is_active=eq.true&select=symbol,chat_id");
@@ -4715,393 +4714,7 @@ async function runWatchlistDailySummaryAndH4Monitor(chatIds = null) {
   }
 
   if (!Array.isArray(rows)) return;
-   
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const groupedBySymbol = new Map();
-  for (const row of rows) {
-    const symbol = normalizeSymbol(row.symbol);
-    if (!symbol) continue;
 
-    if (!groupedBySymbol.has(symbol)) {
-      groupedBySymbol.set(symbol, {
-        symbol,
-        bias: row.bias ? String(row.bias).toUpperCase() : null,
-        chatIds: new Set()
-      });
-    }
-
-    const entry = groupedBySymbol.get(symbol);
-    if (!entry.bias && row.bias) {
-      entry.bias = String(row.bias).toUpperCase();
-    }
-    const parsedChat = parseChatId(row.chat_id);
-    if (parsedChat) entry.chatIds.add(parsedChat);
-  }
-
-  for (const [symbol, item] of groupedBySymbol.entries()) {
-    const recipients =
-      Array.isArray(chatIds) && chatIds.length > 0
-        ? chatIds
-        : [...item.chatIds];
-    if (!recipients.length) continue;
-
-    try {
-      const rawD1 = await getMarketCandles(symbol, "1day", 150);
-      const d1Candles = filterCompletedDailyCandles(rawD1).candles;
-      if (d1Candles.length < 5) continue;
-
-      const d1Structure = detectDailyStructure(d1Candles);
-          const w1Setup = evaluateLastWeekCloseSetup(w1Candles, d1Structure?.keyLevels || []);
-
-          if (w1Setup) {
-            const d1State = evaluateTfStoryline(d1Candles, {
-              bias: w1Setup.bias,
-              keyLevels: d1Structure?.keyLevels || []
-            });
-
-            const latestBreak = d1State?.latestBreak;
-            const breakMatchesBias =
-              Boolean(latestBreak) &&
-              (!d1Structure?.direction ||
-                d1Structure.direction === "UNCONFIRMED" ||
-                d1Structure.direction === w1Setup.bias);
-
-            const insideLastWeek = isBreakInsideLastWeekCandle(
-              latestBreak,
-              w1Setup.lastWeek,
-              d1Candles
-            );
-
-            if (breakMatchesBias && insideLastWeek) {
-  const newChatsForSetup = recipients.filter(recipientChatId => {
-    const perChatSetupKey = `${recipientChatId}:${symbol}:${w1Setup.weekDate}:${w1Setup.bias}:${latestBreak.type}:${latestBreak.datetime}`;
-    return !deliveredWeeklySetups.has(perChatSetupKey);
-  });
-
-  if (newChatsForSetup.length > 0) {
-    for (const recipientChatId of newChatsForSetup) {
-      const perChatSetupKey = `${recipientChatId}:${symbol}:${w1Setup.weekDate}:${w1Setup.bias}:${latestBreak.type}:${latestBreak.datetime}`;
-      deliveredWeeklySetups.add(perChatSetupKey);
-    }
-
-    matchedCount += 1;
-
-    const emoji = w1Setup.bias === "BULLISH" ? "🟢" : "🔴";
-        const msg =
-      `${emoji} <b>${triggerLabel} (${matchedCount}/${targetCount}) — ${symbol}</b>\n\n` +
-      `W1: <b>${escapeHtml(w1Setup.reason)}</b> · ${formatBreakDate12h(w1Setup.weekDate)}\n` +
-      `D1: <b>${escapeHtml(latestBreak.type)}</b> @ <b>${formatPrice(latestBreak.close)}</b> · ${formatBreakDate12h(latestBreak.datetime)}\n` +
-      `Next: Watch for D1 tap & H4 ${w1Setup.bias} breakout\n\n` +
-      `Sent ${formatWatTimestamp()}\n\n` +
-      `<i>Not an entry signal — bias context only.</i>`;
-
-    for (const recipientChatId of newChatsForSetup) {
-      await sendMessage(recipientChatId, msg, buildStorylineInlineKeyboard(symbol));
-    }
-
-    sentPairs.push(
-      `${matchedCount}. ${emoji} <b>${symbol}</b> · ${w1Setup.bias} (${latestBreak.type} @ ${formatPrice(latestBreak.close)})`
-    );
-  }
-            }
-          }
-      } catch (err) {
-        console.warn("[SCAN] Error on pair:", symbol, err && err.message ? err.message : err);
-      }
-      
-      if (matchedCount < targetCount && i < scanList.length - 1) {
-        await new Promise(resolve => setTimeout(resolve, paceMs));
-      }
-    }
-
-    const summaryText = sentPairs.length > 0
-      ? `<b>📋 ${triggerLabel} — SENT PAIRS LIST (${sentPairs.length})</b>\n\n` +
-        `${sentPairs.join("\n")}\n\n` +
-        `Sent ${formatWatTimestamp()}`
-      : `<b>📋 ${triggerLabel} — SENT PAIRS LIST (0)</b>\n\n` +
-        `No qualifying W1 sweep/rejection + aligned D1 breakout pairs matched in this pass.\n\n` +
-        `Sent ${formatWatTimestamp()}`;
-
-    for (const chatId of recipients) {
-      await sendMessage(chatId, summaryText);
-    }
-  } finally {
-    isMarketScannerRunning = false;
-    console.log("[SCAN] Finished:", { matchedCount, sentPairs });
-  }
-}
-
-const dailySummaryStateByPair = new Map();
-const deliveredH4Confirmations = new Set();
-
-function buildDailyBreakoutRange(d1Candles, recentD1Break) {
-  if (!Array.isArray(d1Candles) || d1Candles.length < 2 || !recentD1Break) {
-    return null;
-  }
-
-  const breakPrice = Number(recentD1Break.level ?? recentD1Break.close ?? recentD1Break.price);
-  if (!Number.isFinite(breakPrice)) return null;
-
-  const breakIdx =
-    Number.isInteger(recentD1Break.index) &&
-    recentD1Break.index >= 0 &&
-    recentD1Break.index < d1Candles.length
-      ? recentD1Break.index
-      : d1Candles.length - 1;
-
-  const preBreakIdx = Math.max(0, breakIdx - 1);
-  const preBreakCandle = d1Candles[preBreakIdx];
-
-  const candidatePrices = [
-    breakPrice,
-    Number(preBreakCandle?.open),
-    Number(preBreakCandle?.close)
-  ].filter(Number.isFinite);
-
-  if (candidatePrices.length < 2) return null;
-
-  const rangeLow = Math.min(...candidatePrices);
-  const rangeHigh = Math.max(...candidatePrices);
-
-  return {
-    rangeLow,
-    rangeHigh,
-    breakPrice,
-    breakIdx
-  };
-}
-
-function evaluateDailySummaryInBreakoutRange(
-  d1Candles,
-  storylineBias,
-  d1KeyLevels = [],
-  recentD1Break = null
-) {
-  if (!Array.isArray(d1Candles) || d1Candles.length < 3) return null;
-  if (storylineBias !== "BULLISH" && storylineBias !== "BEARISH") return null;
-
-  const breakoutRange = buildDailyBreakoutRange(d1Candles, recentD1Break);
-  if (!breakoutRange || !Array.isArray(d1KeyLevels) || d1KeyLevels.length === 0) {
-    return null;
-  }
-
-  // Last completed daily candle (previous day)
-  const prevDay = d1Candles[d1Candles.length - 1];
-  const open = Number(prevDay.open);
-  const high = Number(prevDay.high);
-  const low = Number(prevDay.low);
-  const close = Number(prevDay.close);
-  if (![open, high, low, close].every(Number.isFinite)) return null;
-
-  // Direction of the daily close must match the storyline bias
-  const closedInBiasDirection =
-    storylineBias === "BULLISH" ? close > open : close < open;
-  if (!closedInBiasDirection) return null;
-
-  const rangePad = Math.max(
-    (breakoutRange.rangeHigh - breakoutRange.rangeLow) * 0.1,
-    breakoutRange.rangeHigh * 0.0005
-  );
-
-  for (let i = d1KeyLevels.length - 1; i >= 0; i--) {
-    const kl = d1KeyLevels[i];
-    if (!kl) continue;
-
-    const kLow = Math.min(Number(kl.low), Number(kl.high));
-    const kHigh = Math.max(Number(kl.low), Number(kl.high));
-    if (!Number.isFinite(kLow) || !Number.isFinite(kHigh)) continue;
-
-    // Key level must sit inside (or right on the edge of) the daily breakout range
-    const insideRange =
-      kHigh >= breakoutRange.rangeLow - rangePad &&
-      kLow <= breakoutRange.rangeHigh + rangePad;
-    if (!insideRange) continue;
-
-    const tapPad = Math.max((kHigh - kLow) * 0.2, kHigh * 0.0005);
-    const tappedKeyLevel = low <= kHigh + tapPad && high >= kLow - tapPad;
-    if (!tappedKeyLevel) continue;
-
-    const closedOnOrThroughLevel =
-      storylineBias === "BULLISH"
-        ? close >= kLow - tapPad
-        : close <= kHigh + tapPad;
-
-    if (closedOnOrThroughLevel) {
-      return {
-        bias: storylineBias,
-        rangeLow: breakoutRange.rangeLow,
-        rangeHigh: breakoutRange.rangeHigh,
-        keyLevelLow: kLow,
-        keyLevelHigh: kHigh,
-        prevDayDate: prevDay.datetime,
-        prevDayClose: close,
-        reason: `D1 tapped & closed ${storylineBias.toLowerCase()} at key level (${formatPrice(kLow)}–${formatPrice(kHigh)}) inside breakout range (${formatPrice(breakoutRange.rangeLow)}–${formatPrice(breakoutRange.rangeHigh)})`
-      };
-    }
-  }
-
-  return null;
-}
-
-function isWeeklyTargetStillActive(w1Candles, bias) {
-  if (!Array.isArray(w1Candles) || w1Candles.length < 3) return true;
-  const lastClosedWeek = w1Candles[w1Candles.length - 1];
-  const lastPrice = Number(lastClosedWeek?.close);
-  if (!Number.isFinite(lastPrice)) return true;
-
-  const lookback = w1Candles.slice(Math.max(0, w1Candles.length - 8), w1Candles.length - 1);
-  if (!lookback.length) return true;
-
-  if (bias === "BULLISH") {
-    const targetHigh = Math.max(...lookback.map(c => Number(c.high)).filter(Number.isFinite));
-    return Number.isFinite(targetHigh) ? lastPrice < targetHigh : true;
-  }
-
-  if (bias === "BEARISH") {
-    const targetLow = Math.min(...lookback.map(c => Number(c.low)).filter(Number.isFinite));
-    return Number.isFinite(targetLow) ? lastPrice > targetLow : true;
-  }
-
-  return true;
-}
-
-function evaluateH4BreakoutInDirection(
-  h4Candles,
-  bias,
-  sinceTimestamp,
-  minTimestamp = null
-) {
-  if (!Array.isArray(h4Candles) || h4Candles.length < 3) return null;
-  if (bias !== "BULLISH" && bias !== "BEARISH") return null;
-
-    const parseBoundMs = (val) => {
-    if (val === null || val === undefined || val === "") return NaN;
-    if (typeof val === "number") {
-      if (!Number.isFinite(val)) return NaN;
-      return val < 1e12 ? val * 1000 : val;
-    }
-    if (typeof toTimestampMs === "function") {
-      return toTimestampMs(val, false);
-    }
-    const parsed = Date.parse(String(val));
-    return Number.isFinite(parsed) ? parsed : NaN;
-  };
-
-  const sinceMs = parseBoundMs(sinceTimestamp);
-  const minMs = parseBoundMs(minTimestamp);
-  const swings = typeof identifySwings === "function" ? identifySwings(h4Candles) : [];
-
-  for (let idx = 2; idx < h4Candles.length; idx++) {
-    const candle = h4Candles[idx];
-    const close = Number(candle.close);
-    if (!Number.isFinite(close)) continue;
-
-    if (candle.datetime) {
-      const cMs = parseBoundMs(candle.datetime);
-      if (Number.isFinite(sinceMs) && Number.isFinite(cMs) && cMs < sinceMs) continue;
-      // Skip H4 candles at or before a developing D1 tap timestamp
-      if (Number.isFinite(minMs) && Number.isFinite(cMs) && cMs <= minMs) continue;
-    }
-    
-    if (bias === "BULLISH") {
-      const priorHighs = swings
-        .filter(s => s.type === "SWING_HIGH" && s.index < idx)
-        .map(s => Number(s.level))
-        .filter(Number.isFinite);
-
-      const recentCandleHighs = h4Candles
-        .slice(Math.max(0, idx - 6), idx)
-        .map(c => Number(c.high))
-        .filter(Number.isFinite);
-
-      const targetHigh = priorHighs.length
-        ? priorHighs[priorHighs.length - 1]
-        : (recentCandleHighs.length ? Math.max(...recentCandleHighs) : NaN);
-
-      if (Number.isFinite(targetHigh) && close > targetHigh) {
-        return {
-          bias: "BULLISH",
-          confirmed: true,
-          brokenLevel: targetHigh,
-          close,
-          datetime: candle.datetime,
-          summary: `H4 BULLISH breakout confirmed above ${formatPrice(targetHigh)} (Close ${formatPrice(close)})`
-        };
-      }
-    }
-
-    if (bias === "BEARISH") {
-      const priorLows = swings
-        .filter(s => s.type === "SWING_LOW" && s.index < idx)
-        .map(s => Number(s.level))
-        .filter(Number.isFinite);
-
-      const recentCandleLows = h4Candles
-        .slice(Math.max(0, idx - 6), idx)
-        .map(c => Number(c.low))
-        .filter(Number.isFinite);
-
-      const targetLow = priorLows.length
-        ? priorLows[priorLows.length - 1]
-        : (recentCandleLows.length ? Math.min(...recentCandleLows) : NaN);
-
-      if (Number.isFinite(targetLow) && close < targetLow) {
-        return {
-          bias: "BEARISH",
-          confirmed: true,
-          brokenLevel: targetLow,
-          close,
-          datetime: candle.datetime,
-          summary: `H4 BEARISH breakout confirmed below ${formatPrice(targetLow)} (Close ${formatPrice(close)})`
-        };
-      }
-    }
-  }
-
-  return null;
-}
-
-function evaluateH4BreakoutConfirmation(h4Candles, dailySummarySetup) {
-  if (!dailySummarySetup || !Array.isArray(h4Candles) || h4Candles.length === 0) {
-    return null;
-  }
-
-  // Filter out unclosed candles when a closed flag is present
-  const closedCandles = h4Candles.filter((c) => {
-    if (!c || typeof c !== "object") return false;
-    if (typeof c.isClosed === "boolean") return c.isClosed;
-    if (typeof c.closed === "boolean") return c.closed;
-    if (typeof c.is_final === "boolean") return c.is_final;
-    return true;
-  });
-
-  if (closedCandles.length === 0) return null;
-
-    const developingTapTime =
-    dailySummarySetup.developingTapTime ??
-    dailySummarySetup.d1TapTime ??
-    dailySummarySetup.tapTime ??
-    null;
-
-    return evaluateH4BreakoutInDirection(
-    closedCandles,
-    dailySummarySetup.bias,
-    dailySummarySetup.prevDayDate,
-    developingTapTime
-  );
-}
-
-async function runWatchlistDailySummaryAndH4Monitor(chatIds = null) {
-  let rows;
-  try {
-    rows = await databaseRequest("watchlist?is_active=eq.true&select=symbol,chat_id");
-  } catch (dbErr) {
-    console.warn("Daily summary / H4 monitor paused (Supabase unreachable):", dbErr.message);
-    return;
-  }
-
-  if (!Array.isArray(rows)) return;
-   
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   const groupedBySymbol = new Map();
   for (const row of rows) {
@@ -5182,14 +4795,14 @@ async function runWatchlistDailySummaryAndH4Monitor(chatIds = null) {
             d1CountAtSummary: d1Candles.length
           });
 
-                           const emoji = dailySummary.bias === "BULLISH" ? "🟢" : "🔴";
-       const summaryMsg =
-         `${emoji} <b>DAILY SUMMARY — ${escapeHtml(symbol)}</b>\n\n` +
-         `Bias: <b>${escapeHtml(dailySummary.bias)}</b> (Weekly target still active)\n` +
-         `D1: <b>${escapeHtml(dailySummary.reason)}</b>\n` +
-         `Next: Checking for <b>H4 ${escapeHtml(dailySummary.bias)} breakout</b> (from prev close or developing D1 candle)\n\n` +
-         `Sent ${formatWatTimestamp()}`;
-          
+          const emoji = dailySummary.bias === "BULLISH" ? "🟢" : "🔴";
+          const summaryMsg =
+            `${emoji} <b>DAILY SUMMARY — ${escapeHtml(symbol)}</b>\n\n` +
+            `Bias: <b>${escapeHtml(dailySummary.bias)}</b> (Weekly target still active)\n` +
+            `D1: <b>${escapeHtml(dailySummary.reason)}</b>\n` +
+            `Next: Checking for <b>H4 ${escapeHtml(dailySummary.bias)} breakout</b> (from prev close or developing D1 candle)\n\n` +
+            `Sent ${formatWatTimestamp()}`;
+
           for (const chatId of recipients) {
             await sendMessage(chatId, summaryMsg, buildStorylineInlineKeyboard(symbol));
           }
@@ -5227,13 +4840,13 @@ async function runWatchlistDailySummaryAndH4Monitor(chatIds = null) {
           }
         }
       }
-          } catch (error) {
-        console.error(`Watchlist daily summary / H4 monitor failed for ${symbol}:`, error.message);
-      }
- await sleep(10000);
+    } catch (error) {
+      console.error(`Watchlist daily summary / H4 monitor failed for ${symbol}:`, error.message);
+    }
+    await sleep(10000);
   }
 }
- 
+
 let lastDailyDigestKey = null;
 
 async function maybeRunDailyRecap() {
@@ -5328,4 +4941,3 @@ app.listen(LISTEN_PORT, "0.0.0.0", () => {
   console.log(`DEE SM SLK BOT running on port ${LISTEN_PORT}`);
   startWatchlistMonitor();
 });
-                          
