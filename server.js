@@ -4074,7 +4074,6 @@ async function runWatchlistDailySummaryAndH4Monitor() {
 // =====================================
 // SCHEDULED MONITOR CYCLE
 // =====================================
-
 async function runScheduledMonitorCycle() {
   if (isCycleRunning) return;
   isCycleRunning = true;
