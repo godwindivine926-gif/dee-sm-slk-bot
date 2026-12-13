@@ -3045,6 +3045,56 @@ async function buildTradingPlanByScope(chatId, scope = "today") {
     : `<b>TODAY'S PAIRS (H4 CONFIRMED D1 BREAKOUT)</b>\n\nNo watchlist pairs currently have H4 confirming the D1 breakout direction.`;
 }
 
+function formatRiskCalculationReply(parts = []) {
+  const balance = Number(parts[1]);
+  const riskPct = Number(parts[2]);
+  const stopPips = Number(parts[3]);
+  const pipValuePerStandardLot = Number(parts[4]) > 0 ? Number(parts[4]) : 10;
+
+  if (
+    !Number.isFinite(balance) || balance <= 0 ||
+    !Number.isFinite(riskPct) || riskPct <= 0 ||
+    !Number.isFinite(stopPips) || stopPips <= 0
+  ) {
+    return (
+      `<b>⚖️ RISK & POSITION SIZE HELPER</b>\n\n` +
+      `Usage: <code>/risk [balance] [risk%] [stopPips]</code>\n` +
+      `Example: <code>/risk 1000 1 25</code>\n` +
+      `<i>Optional 4th value: USD per pip for 1.00 lot (defaults to $10).</i>`
+    );
+  }
+
+  const riskAmount = (balance * riskPct) / 100;
+  const standardLots = riskAmount / (stopPips * pipValuePerStandardLot);
+  const miniLots = standardLots * 10;
+  const microLots = standardLots * 100;
+
+  return (
+    `<b>⚖️ RISK & POSITION SIZE PLAN</b>\n\n` +
+    `• Account: <code>$${balance.toFixed(2)}</code>\n` +
+    `• Max Risk (<code>${riskPct}%</code>): <b><code>$${riskAmount.toFixed(2)}</code></b>\n` +
+    `• Stop Distance: <code>${stopPips} pips</code>\n\n` +
+    `<b>Suggested Size (at ~$${pipValuePerStandardLot}/pip per 1.00 lot):</b>\n` +
+    `• Standard Lots: <b><code>${standardLots.toFixed(2)}</code></b>\n` +
+    `• Mini Lots: <code>${miniLots.toFixed(2)}</code>\n` +
+    `• Micro Lots: <code>${microLots.toFixed(2)}</code>\n\n` +
+    `<i>Verify exact pair pip value & spread on your chart before placing orders.</i>`
+  );
+}
+
+function getAlignmentGuidanceLine({ w1Bias, d1Bias, hasConfirmation }) {
+  const w = String(w1Bias || "NEUTRAL").toUpperCase();
+  const d = String(d1Bias || "NEUTRAL").toUpperCase();
+
+  if (hasConfirmation && w !== "NEUTRAL" && w === d) {
+    return `✅ <b>Alignment:</b> W1 & D1 aligned (${w}) with confirmation — stay calm, verify candle close & risk.`;
+  }
+  if (w === "NEUTRAL" || d === "NEUTRAL" || w !== d) {
+    return `🛑 <b>Sit-On-Hands Mode:</b> Mixed/unaligned structure (W1: ${w}, D1: ${d}) — no rush to force a trade.`;
+  }
+  return `⏳ <b>Waiting Mode:</b> Bias is ${d}, waiting for clean level tap & confirmed close.`;
+}
+
 // =====================================
 // HOME & TELEGRAM WEBHOOK (PART 1)
 // =====================================
@@ -3237,7 +3287,11 @@ let argument = parts[1];
   );
   return;
 }
-
+        if (command === "/risk") {
+      await sendMessage(chatId, formatRiskCalculationReply(parts));
+      return;
+        }
+    
     if (command === "/scan") {
       if (isMarketScannerRunning) {
         await sendMessage(
@@ -3272,7 +3326,16 @@ let argument = parts[1];
         const symbol = normalizeSymbol(argument);
         await sendMessage(chatId, `Checking <b>${symbol}</b> W1, D1 & H4 structure...`);
         const report = await getCachedStorylineReport(symbol);
-        await sendMessage(chatId, report.fullMessage, buildStorylineInlineKeyboard(symbol));
+                const guidance = getAlignmentGuidanceLine({
+          w1Bias: report?.w1Bias,
+          d1Bias: report?.d1Bias,
+          hasConfirmation: Boolean(report?.fullMessage && report.fullMessage.includes("D1 tap ("))
+        });
+        await sendMessage(
+          chatId,
+          `${report.fullMessage}\n\n${guidance}`,
+          buildStorylineInlineKeyboard(symbol)
+        );
         return;
       }
 
@@ -3393,8 +3456,17 @@ if (command === "/check") {
   const symbol = normalizeSymbol(argument || "GBPUSD");
   await sendMessage(chatId, `Checking <b>${symbol}</b> W1, D1 & H4 structure...`);
   const report = await getCachedStorylineReport(symbol);
-  await sendMessage(chatId, report.fullMessage, buildStorylineInlineKeyboard(symbol));
-  return;
+          const guidance = getAlignmentGuidanceLine({
+          w1Bias: report?.w1Bias,
+          d1Bias: report?.d1Bias,
+          hasConfirmation: Boolean(report?.fullMessage && report.fullMessage.includes("D1 tap ("))
+        });
+        await sendMessage(
+          chatId,
+          `${report.fullMessage}\n\n${guidance}`,
+          buildStorylineInlineKeyboard(symbol)
+        );
+   return;
 }
        
     if (command === "/weekly") {
