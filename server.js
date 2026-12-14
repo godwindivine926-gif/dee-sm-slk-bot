@@ -2675,12 +2675,15 @@ const isAtOrAfterTap = evDate => {
       ? h4Confirmed.bias
       : null;
 
-  const isFullyAligned =
-    Boolean(h4BreakoutDirection) &&
-    (w1Bias === "BULLISH" || w1Bias === "BEARISH") &&
-    w1Bias === d1Bias &&
-    d1Bias === h4BreakoutDirection;
+  const hasD1AndH4Aligned =
+  Boolean(h4BreakoutDirection) &&
+  (d1Bias === "BULLISH" || d1Bias === "BEARISH") &&
+  d1Bias === h4BreakoutDirection;
 
+const isFullyAligned =
+  hasD1AndH4Aligned &&
+  (w1Bias === d1Bias || w1Bias === "NEUTRAL");
+  
   const alignedBias = isFullyAligned ? h4BreakoutDirection : null;
 
   const storylineEmoji = isFullyAligned
@@ -2720,13 +2723,18 @@ const isAtOrAfterTap = evDate => {
     }
   }
 
-  let sequenceStatus;
+    let sequenceStatus;
   if (isFullyAligned) {
-    sequenceStatus = `<b>Status: CONFIRMED ALIGNED (${alignedBias} W1 + D1 + H4) — look for entries</b>`;
+    sequenceStatus =
+      w1Bias === d1Bias
+        ? `<b>Status: CONFIRMED ALIGNED (${alignedBias} W1 + D1 + H4) — look for entries</b>`
+        : `<b>Status: D1-LED ALIGNED (${alignedBias} D1 + H4, W1 NEUTRAL) — follow ${alignedBias} D1 breakout</b>`;
   } else if (h4BreakoutDirection && h4BreakoutDirection !== d1Bias) {
     sequenceStatus = `<b>Status: CONFLICTING — H4 breakout is ${h4BreakoutDirection}, while D1 is ${d1Bias} / W1 is ${w1Bias} (not confirmed)</b>`;
   } else if (h4Confirmed) {
-    sequenceStatus = `<b>Status: H4 breakout (${h4BreakoutDirection}) confirmed, waiting for W1 + D1 + H4 same-direction alignment</b>`;
+    sequenceStatus = `<b>Status: H4 breakout (${h4BreakoutDirection}) confirmed, waiting for ${d1Bias} alignment</b>`;
+  } else if ((d1Bias === "BULLISH" || d1Bias === "BEARISH") && w1Bias === "NEUTRAL") {
+    sequenceStatus = `<b>Status: W1 NEUTRAL — ${d1Bias} D1 bias active, waiting for H4 (24h) alignment in ${d1Bias} direction</b>`;
   } else {
     sequenceStatus = `<b>Status: Waiting on full W1 > D1 > H4 sequence</b>`;
   }
