@@ -3997,13 +3997,24 @@ async function recordStorylineEvent(chatId, symbol, cascade, ebo, { suppressAler
 
     sentAlertKeys.add(eventKey);
 
+const upperType = String(ebo.type || "").toUpperCase();
   const direction =
     ebo.direction ||
-    (String(ebo.type || "").toUpperCase().includes("BULLISH")
+    (upperType.includes("BULLISH")
       ? "BULLISH"
-      : String(ebo.type || "").toUpperCase().includes("BEARISH")
+      : upperType.includes("BEARISH")
         ? "BEARISH"
         : "UNKNOWN");
+
+  const timeframe =
+    ebo.timeframe ||
+    (upperType.includes("W1")
+      ? "W1"
+      : upperType.includes("D1")
+        ? "D1"
+        : upperType.includes("H4")
+          ? "H4"
+          : String(cascade || "UNKNOWN"));
 
   try {
     await databaseRequest("storyline_events", "POST", {
@@ -4011,6 +4022,7 @@ async function recordStorylineEvent(chatId, symbol, cascade, ebo, { suppressAler
       symbol,
       event_type: ebo.type,
       direction,
+      timeframe,
       event_date: ebo.date || null
     });
   } catch (err) {
