@@ -631,6 +631,65 @@ function detectWeeklyStoryline(candles) {
   };
     }
 
+function detectWeeklyKeyLevelTapStoryline(w1Candles) {
+  if (!Array.isArray(w1Candles) || w1Candles.length < 3) return null;
+
+  const levels = detectWeeklyKeyLevels(w1Candles);
+  const latestIndex = w1Candles.length - 1;
+  const latest = w1Candles[latestIndex];
+  const latestHigh = Number(latest.high);
+  const latestLow = Number(latest.low);
+  const latestClose = Number(latest.close);
+
+  if (![latestHigh, latestLow, latestClose].every(Number.isFinite)) return null;
+
+  for (let i = levels.length - 1; i >= 0; i--) {
+    const lvl = levels[i];
+    if (lvl.formation_index >= latestIndex) continue;
+
+    let priorInvalidated = false;
+    for (let j = lvl.formation_index + 1; j < latestIndex; j++) {
+      const cClose = Number(w1Candles[j].close);
+      if (
+        (lvl.bias === "BEARISH" && cClose > lvl.high) ||
+        (lvl.bias === "BULLISH" && cClose < lvl.low)
+      ) {
+        priorInvalidated = true;
+        break;
+      }
+    }
+    if (priorInvalidated) continue;
+
+    const tapped = latestHigh >= lvl.low && latestLow <= lvl.high;
+    if (!tapped) continue;
+
+    const closedAbove = latestClose > lvl.high;
+    const closedBelow = latestClose < lvl.low;
+
+    if (closedAbove || closedBelow) {
+      const direction = closedAbove ? "BULLISH" : "BEARISH";
+      const closeRel = closedAbove ? "closed above" : "closed below";
+      const levelDesc =
+        lvl.type === "OPEN-CLOSE"
+          ? "Open-Close"
+          : lvl.type === "A-SHAPE"
+            ? "A-shape"
+            : "V-shape";
+
+      return {
+        status: "DEVELOPING",
+        bias: direction,
+        formation: `W1-${lvl.type}-TAP-${direction}`,
+        reason: `W1 tapped ${levelDesc} key level (${formatPrice(lvl.low)}–${formatPrice(lvl.high)}) and ${closeRel} it`,
+        key_level: { low: lvl.low, high: lvl.high },
+        first_candle: lvl.second_candle,
+        reaction_date: latest.datetime
+      };
+    }
+  }
+
+  return null;
+}
 
     function detectWeeklyKeyLevels(w1Candles) {
   const levels = [];
@@ -2445,7 +2504,41 @@ async function buildStorylineReport(rawSymbol) {
   );
   const w1Candles = prepareStorylineCandles(mergedW1, { excludeWeekends: false });
   
-  const w1Storyline = w1Candles.length >= 2 ? detectWeeklyStoryline(w1Candles) : null;
+    const directW1 = w1Candles.length >= 2 ? detectWeeklyStoryline(w1Candles) : null;
+  const tapW1 = w1Candles.length >= 3 ? detectWeeklyKeyLevelTapStoryline(w1Candles) : null;
+
+  let effectiveW1Storyline =
+    directW1 && directW1.bias !== "NONE"
+      ? directW1
+      : tapW1 && tapW1.bias !== "NONE"
+        ? tapW1
+        : directW1;
+
+  if ((!effectiveW1Storyline || effectiveW1Storyline.bias === "NONE") && w1Candles.length >= 3) {
+    const w1Levels = detectWeeklyKeyLevels(w1Candles);
+    const w1Contacts = detectWeeklyKeyLevelContacts(w1Candles, w1Levels);
+    const latestW1Contact = w1Contacts[w1Contacts.length - 1] || null;
+
+    if (latestW1Contact && (latestW1Contact.bias === "BULLISH" || latestW1Contact.bias === "BEARISH")) {
+      const levelDesc =
+        latestW1Contact.level_type === "OPEN-CLOSE"
+          ? "Open-Close"
+          : latestW1Contact.level_type === "A-SHAPE"
+            ? "A-shape"
+            : "V-shape";
+
+      effectiveW1Storyline = {
+        status: "DEVELOPING",
+        bias: latestW1Contact.bias,
+        formation: `W1-${latestW1Contact.level_type}-CONTACT-${latestW1Contact.bias}`,
+        reason: `W1 contacted ${levelDesc} key level (${formatPrice(latestW1Contact.level_low)}–${formatPrice(latestW1Contact.level_high)})`,
+        key_level: { low: latestW1Contact.level_low, high: latestW1Contact.level_high },
+        first_candle: latestW1Contact.level_formed,
+        reaction_date: latestW1Contact.contact_date
+      };
+    }
+  }
+
   const d1Structure = d1Candles.length >= 5 ? detectDailyStructure(d1Candles) : null;
   const h4Structure = h4Candles.length >= 5 ? detectH4Structure(h4Candles) : null;
   const w1ToD1 = w1Candles.length >= 3 && d1Candles.length >= 5
@@ -2455,7 +2548,11 @@ async function buildStorylineReport(rawSymbol) {
     ? detectDailyToH4Ebo(d1Candles, h4Candles)
     : null;
 
-  const w1Bias = w1Storyline?.bias && w1Storyline.bias !== "NONE" ? w1Storyline.bias : "NEUTRAL";
+    const w1Bias =
+    effectiveW1Storyline?.bias && effectiveW1Storyline.bias !== "NONE"
+      ? effectiveW1Storyline.bias
+      : "NEUTRAL";
+  
   const d1Bias = d1Structure?.direction && d1Structure.direction !== "UNCONFIRMED"
     ? d1Structure.direction
     : w1Bias;
@@ -2480,10 +2577,12 @@ const latestPrice = h4Candles?.[h4Candles.length - 1]?.close
     ? `📍 <b>Daily Intraday Target (${dailyTarget.label}):</b> ${dailyTarget.price}`
     : `📍 <b>Daily Intraday Target:</b> —`;
   
-  const w1Summary = w1Storyline?.formation
-    ? `W1: ${w1Storyline.formation} (${w1Storyline.bias || "NEUTRAL"}) · ${formatBreakDate12h(w1Storyline.reaction_date || latestW1?.datetime)}`
-    : `W1: ${w1Bias} · ${latestW1 ? formatBreakDate12h(latestW1.datetime) : "N/A"}`;
-
+    const w1Summary = effectiveW1Storyline?.reason
+    ? `W1: ${effectiveW1Storyline.bias || "NEUTRAL"} — ${effectiveW1Storyline.reason} · ${formatBreakDate12h(effectiveW1Storyline.reaction_date || latestW1?.datetime)}`
+    : effectiveW1Storyline?.formation
+      ? `W1: ${effectiveW1Storyline.formation} (${effectiveW1Storyline.bias || "NEUTRAL"}) · ${formatBreakDate12h(effectiveW1Storyline.reaction_date || latestW1?.datetime)}`
+      : `W1: ${w1Bias} · ${latestW1 ? formatBreakDate12h(latestW1.datetime) : "N/A"}`;
+  
   const w1d1Setup = w1ToD1?.latest_setup || null;
   const d1h4Setup = d1ToH4?.latest_setup || null;
 
@@ -2560,76 +2659,6 @@ const isAtOrAfterTap = evDate => {
     const evTs = toTimestampMs(evDate, false);
     return Number.isFinite(evTs) ? evTs >= bodyTapTs : true;
   };
-  function findLatestBodyBreakAfterTap(candles, bias, afterTs = null) {
-    const afterMs = afterTs === null || afterTs === undefined ? NaN : toTimestampMs(afterTs, false);
-    if (!Number.isFinite(afterMs) || !Array.isArray(candles) || candles.length < 3) return null;
-
-    const bodySwings = [];
-    for (let i = 1; i < candles.length - 1; i++) {
-      const prev = candles[i - 1];
-      const curr = candles[i];
-      const next = candles[i + 1];
-      const dt = curr.datetime || curr.date;
-
-      const prevTop = Math.max(Number(prev.open), Number(prev.close));
-      const currTop = Math.max(Number(curr.open), Number(curr.close));
-      const nextTop = Math.max(Number(next.open), Number(next.close));
-
-      const prevBot = Math.min(Number(prev.open), Number(prev.close));
-      const currBot = Math.min(Number(curr.open), Number(curr.close));
-      const nextBot = Math.min(Number(next.open), Number(next.close));
-
-      if ([prevTop, currTop, nextTop].every(Number.isFinite) && currTop >= prevTop && currTop >= nextTop) {
-        bodySwings.push({ type: "BODY_HIGH", index: i, level: currTop, date: dt });
-      }
-
-      if ([prevBot, currBot, nextBot].every(Number.isFinite) && currBot <= prevBot && currBot <= nextBot) {
-        bodySwings.push({ type: "BODY_LOW", index: i, level: currBot, date: dt });
-      }
-    }
-
-    let latestBreak = null;
-
-    for (let i = 1; i < candles.length; i++) {
-      const c = candles[i];
-      const dt = c.datetime || c.date;
-      const cTs = dt ? toTimestampMs(dt, false) : NaN;
-      if (!Number.isFinite(cTs) || cTs < afterMs) continue;
-
-      const close = Number(c.close);
-      if (!Number.isFinite(close)) continue;
-
-      const priorHighs = bodySwings.filter(sw => sw.type === "BODY_HIGH" && sw.index < i);
-      const priorLows = bodySwings.filter(sw => sw.type === "BODY_LOW" && sw.index < i);
-
-      const brokenHigh = priorHighs.length ? priorHighs[priorHighs.length - 1] : null;
-      const brokenLow = priorLows.length ? priorLows[priorLows.length - 1] : null;
-
-      if (brokenHigh && close > brokenHigh.level) {
-        latestBreak = {
-          type: "H4 EBO",
-          kind: "EXTERNAL_BO",
-          bias: "BULLISH",
-          price: close,
-          level: brokenHigh.level,
-          datetime: dt
-        };
-      }
-
-      if (brokenLow && close < brokenLow.level) {
-        latestBreak = {
-          type: "H4 EBO",
-          kind: "EXTERNAL_BO",
-          bias: "BEARISH",
-          price: close,
-          level: brokenLow.level,
-          datetime: dt
-        };
-      }
-    }
-
-    return latestBreak;
-  }
   
     let h4Confirmed = null;
   if (d1State.hasBreak && activeRetestTap && Array.isArray(h4Candles) && Number.isFinite(effectiveTapTs)) {
@@ -2696,10 +2725,14 @@ const isFullyAligned =
     ? `${alignedBias} ALIGNED`
     : "NOT ALIGNED";
 
-  const d1BreakLine = d1State.latestBreak
-    ? `D1 ${d1Bias} ${d1State.latestBreak.type} @ <b>${formatPrice(d1State.latestBreak.close)}</b> · ${formatBreakDate12h(d1State.latestBreak.datetime)}`
-    : `D1 break: <i>None confirmed yet</i>`;
+    const d1BreakDir =
+    d1State.latestBreak?.bias ||
+    (d1Bias === "BULLISH" || d1Bias === "BEARISH" ? d1Bias : "");
 
+  const d1BreakLine = d1State.latestBreak
+    ? `D1 ${d1BreakDir ? `${d1BreakDir} ` : ""}${d1State.latestBreak.type} @ <b>${formatPrice(d1State.latestBreak.close)}</b> · ${formatBreakDate12h(d1State.latestBreak.datetime)}`
+    : `D1 break: <i>None confirmed yet</i>`;
+  
   const rawTapDate =
     activeRetestTap?.date || activeRetestTap?.datetime || activeRetestTap?.time || null;
   const formattedTapDate = rawTapDate ? String(rawTapDate).slice(0, 10) : null;
@@ -2710,7 +2743,7 @@ const isFullyAligned =
       )}</b>${formattedTapDate ? ` · ${formattedTapDate}` : ""}`
     : null;
 
-  let h4BreakLine = `H4 break: <i>Locked until D1 breaks & taps a key level</i>`;
+    let h4BreakLine = `H4 break: <i>Locked until D1 breaks & taps a key level</i>`;
   if (d1State.hasBreak && activeRetestTap) {
     if (h4Confirmed) {
       const h4Dir = h4BreakoutDirection || d1Bias || "";
@@ -2722,7 +2755,7 @@ const isFullyAligned =
       h4BreakLine = `H4 break: <i>Watching for ${d1Bias} H4 breakout (external BO preferred)</i>`;
     }
   }
-
+  
     let sequenceStatus;
   if (isFullyAligned) {
     sequenceStatus =
@@ -4033,20 +4066,6 @@ const upperType = String(ebo.type || "").toUpperCase();
       event_type: ebo.type,
       direction,
       timeframe,
-      status,
-      event_date: ebo.date || null
-    });
-  } catch (err) {
-    console.warn("storyline_events insert skipped:", err.response?.data || err.message);
-  }
-  
-  try {
-    await databaseRequest("storyline_events", "POST", {
-      chat_id: chatId,
-      symbol,
-      event_type: ebo.type,
-      direction,
-      timeframe,
       event_date: ebo.date || null
     });
   } catch (err) {
@@ -4520,14 +4539,16 @@ async function getActiveTargetChatIds() {
                 matchedCount += 1;
 
                 const emoji = w1Setup.bias === "BULLISH" ? "🟢" : "🔴";
-                const msg =
-                  `${emoji} <b>${triggerLabel} (${matchedCount}/${targetCount}) — ${symbol}</b>\n\n` +
-                  `W1: <b>${escapeHtml(w1Setup.reason)}</b> · ${formatBreakDate12h(w1Setup.weekDate)}\n` +
-                  `D1: <b>${escapeHtml(latestBreak.type)}</b> @ <b>${formatPrice(latestBreak.close)}</b> · ${formatBreakDate12h(latestBreak.datetime)}\n` +
-                  `Next: Watch for D1 tap & H4 ${w1Setup.bias} breakout\n\n` +
-                  `Sent ${formatWatTimestamp()}\n\n` +
-                  `<i>Not an entry signal — bias context only.</i>`;
-
+const d1BreakDir = latestBreak.bias || w1Setup.bias || "";
+const d1ScanLabel = `${d1BreakDir ? `${d1BreakDir} ` : ""}${latestBreak.type}`;
+const msg =
+  `${emoji} <b>${triggerLabel} (${matchedCount}/${targetCount}) — ${symbol}</b>\n\n` +
+  `W1: <b>${escapeHtml(w1Setup.reason)}</b> · ${formatBreakDate12h(w1Setup.weekDate)}\n` +
+  `D1: <b>${escapeHtml(d1ScanLabel)}</b> @ <b>${formatPrice(latestBreak.close)}</b> · ${formatBreakDate12h(latestBreak.datetime)}\n` +
+  `Next: Watch for D1 tap & H4 ${w1Setup.bias} breakout\n\n` +
+  `Sent ${formatWatTimestamp()}\n\n` +
+  `<i>Not an entry signal — bias context only.</i>`;
+                
                 for (const recipientChatId of newChatsForSetup) {
                   await sendMessage(recipientChatId, msg, buildStorylineInlineKeyboard(symbol));
                 }
