@@ -3995,18 +3995,27 @@ async function recordStorylineEvent(chatId, symbol, cascade, ebo, { suppressAler
     // Fallback gracefully if table/columns differ
   }
 
-  sentAlertKeys.add(eventKey);
+    sentAlertKeys.add(eventKey);
+
+  const direction =
+    ebo.direction ||
+    (String(ebo.type || "").toUpperCase().includes("BULLISH")
+      ? "BULLISH"
+      : String(ebo.type || "").toUpperCase().includes("BEARISH")
+        ? "BEARISH"
+        : "UNKNOWN");
 
   try {
     await databaseRequest("storyline_events", "POST", {
       chat_id: chatId,
       symbol,
-      event_type: ebo.type
+      event_type: ebo.type,
+      direction,
+      event_date: ebo.date || null
     });
   } catch (err) {
     console.warn("storyline_events insert skipped:", err.response?.data || err.message);
   }
-
   return !suppressAlert;
 }
   
