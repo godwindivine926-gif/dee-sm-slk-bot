@@ -4016,6 +4016,22 @@ const upperType = String(ebo.type || "").toUpperCase();
           ? "H4"
           : String(cascade || "UNKNOWN"));
 
+    const status = ebo.status || "ACTIVE";
+
+  try {
+    await databaseRequest("storyline_events", "POST", {
+      chat_id: chatId,
+      symbol,
+      event_type: ebo.type,
+      direction,
+      timeframe,
+      status,
+      event_date: ebo.date || null
+    });
+  } catch (err) {
+    console.warn("storyline_events insert skipped:", err.response?.data || err.message);
+  }
+  
   try {
     await databaseRequest("storyline_events", "POST", {
       chat_id: chatId,
