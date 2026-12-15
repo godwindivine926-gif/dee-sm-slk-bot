@@ -499,9 +499,8 @@ async function getMarketCandles(symbol, interval, outputsize = 150, retries = 2)
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const response = await axios.get(
-        "https://api.twelvedata.com/time_series",
-        {
+      const response = await paceTwelveDataCredit(() =>
+        axios.get("https://api.twelvedata.com/time_series", {
           params: {
             symbol: normalizeSymbol(symbol),
             interval,
@@ -509,12 +508,18 @@ async function getMarketCandles(symbol, interval, outputsize = 150, retries = 2)
             apikey: TWELVE_DATA_API_KEY
           },
           timeout: 15000
-        }
+        })
       );
 
-      if (response.data.status === "error" || !Array.isArray(response.data.values)) {
-        const msg = response.data.message || "Market data unavailable.";
-        if (String(msg).includes("429") || String(msg).toLowerCase().includes("run out of api credits")) {
+      if (response.data?.status === "error" || !Array.isArray(response.data?.values)) {
+        const msg = response.data?.message || "Market data unavailable.";
+        const code = response.data?.code;
+        if (
+          code === 429 ||
+          String(msg).includes("429") ||
+          String(msg).toLowerCase().includes("run out of api credits") ||
+          String(msg).toLowerCase().includes("rate limit")
+        ) {
           if (attempt < retries) {
             await new Promise(resolve => setTimeout(resolve, 65000));
             continue;
@@ -525,11 +530,11 @@ async function getMarketCandles(symbol, interval, outputsize = 150, retries = 2)
 
       return response.data.values;
     } catch (error) {
-      const status = error.response?.status;
+      const status = error?.response?.status;
       const isRateLimit =
         status === 429 ||
-        String(error.message || "").includes("429") ||
-        String(error.message || "").toLowerCase().includes("rate limit");
+        String(error?.message || "").includes("429") ||
+        String(error?.message || "").toLowerCase().includes("rate limit");
 
       if (isRateLimit && attempt < retries) {
         await new Promise(resolve => setTimeout(resolve, 65000));
@@ -4482,8 +4487,8 @@ const activeTapTs =
         });
       } catch (err) {
         console.error(`Monitor fetch error for ${symbol}:`, err.message);
-        if (err && String(err.message).includes("429")) {
-          await new Promise(resolve => setTimeout(resolve, 65000));
+                if (err && (err.response?.status === 429 || String(err.message).includes("429"))) {
+                   await new Promise(resolve => setTimeout(resolve, 65000));
         }
       }
 
@@ -4753,6 +4758,7 @@ async function getActiveTargetChatIds() {
     return [];
   }
 }
+const lastMarketScanState = {};
 
   async function runPacedMarketScan({
   targetCount = MARKET_SCAN_TARGET_COUNT,
@@ -4764,10 +4770,11 @@ async function getActiveTargetChatIds() {
   if (isMarketScannerRunning) return;
   if (!allowWeekend && !isWeekdayInWat()) return;
 
-  isMarketScannerRunning = true;
+    isMarketScannerRunning = true;
   let matchedCount = 0;
   const sentPairs = [];
-
+  const scanItems = [];
+    
   console.log("[SCAN] Started:", triggerLabel, { targetCount, paceMs, allowWeekend });
 
   try {
