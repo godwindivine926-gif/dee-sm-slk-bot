@@ -4348,10 +4348,26 @@ app.get("/test-h4-ebo", async (req, res) => {
 });
 
 // =====================================
-// AUTOMATIC WATCHLIST MONITOR (EVERY 30 MIN)
+// AUTOMATIC WATCHLIST MONITOR (EVERY 4H CLOSE)
 // =====================================
 
-const MONITOR_INTERVAL_MS = 30 * 60 * 1000;
+const H4_CLOSE_HOURS_UTC = new Set([0, 4, 8, 12, 16, 20]);
+const H4_RUN_MINUTE_UTC = 2; // 2 mins past each H4 UTC close (01:02, 05:02, 09:02, 13:02, 17:02, 21:02 WAT)
+let lastH4WatchlistSlotRun = "";
+
+function getCurrentH4CloseSlot(now = new Date()) {
+  const hour = now.getUTCHours();
+  const minute = now.getUTCMinutes();
+  if (!H4_CLOSE_HOURS_UTC.has(hour) || minute < H4_RUN_MINUTE_UTC) {
+    return null;
+  }
+  const y = now.getUTCFullYear();
+  const m = String(now.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(now.getUTCDate()).padStart(2, "0");
+  const h = String(hour).padStart(2, "0");
+  return `${y}-${m}-${d}T${h}:00Z`;
+}
+
 const sentAlertKeys = new Set();
 let isMonitorRunning = false;
 let hasCompletedInitialSeed = false;
