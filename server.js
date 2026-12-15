@@ -4859,8 +4859,8 @@ scanItems.push({
   closePrice: latestBreak?.close ?? null,
   closeTimeLabel: typeof formatWatTimestamp === "function" ? formatWatTimestamp() : ""
 });
-
-      sentPairs.push(`${matchedCount}. ${emoji} <b>${symbol}</b> - ${w1Setup?.reason || wBias}`);
+sentPairs.push(`${matchedCount}. ${emoji} <b>${symbol}</b> - ${w1Setup?.reason || wBias}`);
+      }
     }
   } catch (err) {
     console.warn("[SCAN] Error on pair:", symbol, err && err.message);
