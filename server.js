@@ -4592,13 +4592,15 @@ const activeTapTs =
     } // <-- closes for (const row of activeRows)
     
     hasCompletedInitialSeed = true;
-  } catch (err) {
-    console.error("Watchlist scan error:", err.response?.data || err.message);
-  } finally {
-    isMonitorRunning = false;
-  }
-    }
+        } catch (err) {
+        console.error(`Monitor fetch error for ${symbol}:`, err.message);
+        if (err && String(err.message).includes("429")) {
+          await new Promise(resolve => setTimeout(resolve, 65000));
+        }
+      }
 
+      await new Promise(resolve => setTimeout(resolve, 12000));
+  
   const BASE_MARKET_UNIVERSE = [
   // Crypto (2)
   "BTC/USD", "ETH/USD",
