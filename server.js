@@ -3830,21 +3830,29 @@ let argument = parts[1];
     
 if (command === "/check") {
   const symbol = normalizeSymbol(argument || "GBPUSD");
-  await sendMessage(chatId, `Checking <b>${symbol}</b> W1, D1 & H4 structure...`);
-  const report = await getCachedStorylineReport(symbol);
-          const guidance = getAlignmentGuidanceLine({
-          w1Bias: report?.w1Bias,
-          d1Bias: report?.d1Bias,
-          hasConfirmation: Boolean(report?.fullMessage && report.fullMessage.includes("D1 tap ("))
-        });
-        await sendMessage(
-          chatId,
-          `${report.fullMessage}\n\n${guidance}`,
-          buildStorylineInlineKeyboard(symbol)
-        );
-   return;
+  await sendMessage(chatId, `Checking <b>${escapeHtml(symbol)}</b> W1, D1 & H4 structure...`);
+  try {
+    const report = await getCachedStorylineReport(symbol);
+    const guidance = getAlignmentGuidanceLine({
+      w1Bias: report?.w1Bias,
+      d1Bias: report?.d1Bias,
+      hasConfirmation: Boolean(report?.fullMessage && report.fullMessage.includes("D1 tap ("))
+    });
+    await sendMessage(
+      chatId,
+      `${report.fullMessage}\n\n${guidance}`,
+      buildStorylineInlineKeyboard(symbol)
+    );
+  } catch (err) {
+    console.error(`/check failed for ${symbol}:`, err?.message || err);
+    await sendMessage(
+      chatId,
+      `⚠️ Couldn't complete <code>/check ${escapeHtml(symbol)}</code> right now: <code>${escapeHtml(err?.message || "Unknown error")}</code>`
+    );
+  }
+  return;
 }
-       
+    
     if (command === "/weekly") {
   const now = new Date();
   const watNow = typeof getWatNow === "function" ? (getWatNow(now) || now) : now;
