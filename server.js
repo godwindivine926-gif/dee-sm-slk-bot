@@ -4467,20 +4467,20 @@ const activeTapTs =
             ? findH4BreakAfterTap(h4Candles, activeBias, activeTapTs)
             : null;
         
-                   marketCache.set(symbol, {
-  w1ToD1,
-  d1ToH4,
-  w1Bias,
-  d1Bias,
-  nextDayRule,
-  activeBias,
-  d1Break: d1BreakForMonitor,
-  activeTap: activeTapForMonitor,
-  liveTapH4Break,
-  d1Candles,
-  h4Candles
-});
-                           } catch (err) {
+          marketCache.set(symbol, {
+          w1ToD1,
+          d1ToH4,
+          w1Bias,
+          d1Bias,
+          nextDayRule,
+          activeBias,
+          d1Break: d1BreakForMonitor,
+          activeTap: activeTapForMonitor,
+          liveTapH4Break,
+          d1Candles,
+          h4Candles
+        });
+      } catch (err) {
         console.error(`Monitor fetch error for ${symbol}:`, err.message);
         if (err && String(err.message).includes("429")) {
           await new Promise(resolve => setTimeout(resolve, 65000));
@@ -4488,6 +4488,7 @@ const activeTapTs =
       }
 
       await new Promise(resolve => setTimeout(resolve, 12000));
+    }
     
     for (const row of activeRows) {
       const chatId = parseChatId(row.chat_id);
@@ -4589,14 +4590,14 @@ const activeTapTs =
           }
         }
       }
-    } // <-- closes for (const row of activeRows)
+         } // <-- closes for (const row of activeRows)
 
     hasCompletedInitialSeed = true;
-    } // <-- closes for (const [symbol, activeRows] of grouped.entries())
   } finally {
-    isWatchlistMonitorRunning = false;
+    isMonitorRunning = false;
   }
 }
+
   const BASE_MARKET_UNIVERSE = [
   // Crypto (2)
   "BTC/USD", "ETH/USD",
@@ -5335,9 +5336,10 @@ function evaluateH4BreakoutConfirmation(h4Candles, dailySummarySetup) {
         await sleep(65000);
       }
     }
-    await sleep(12000);
+        await sleep(12000);
   }
-    
+}
+
 let lastDailyDigestKey = null;
 
 async function maybeRunDailyRecap() {
