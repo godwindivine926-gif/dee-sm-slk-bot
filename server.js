@@ -4902,15 +4902,15 @@ scanItems.push({
               ? buildStorylineInlineKeyboard(symbol)
               : undefined
           );
-          await new Promise(resolve => setTimeout(resolve, 250));
-             }
-              }
+                    await new Promise(resolve => setTimeout(resolve, 250));
+        }
+      }
     }
   }
-} catch (err) {
+      } catch (err) {
         console.warn("[SCAN] Error on pair:", symbol, err && err.message);
       }
-
+    
       if (matchedCount < targetCount && i < scanList.length - 1) {
         await new Promise(resolve => setTimeout(resolve, paceMs));
       }
