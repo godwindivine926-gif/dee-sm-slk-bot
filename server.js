@@ -55,6 +55,54 @@ function isAdminUser(msgOrCtx) {
   return ADMIN_IDS.has(Number(senderId)) || ADMIN_IDS.has(String(senderId));
 }
 
+const BIAS_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes — serve cached report for 0 credits
+const BIAS_COOLDOWN_MS = 60 * 1000;      // 1 minute between live uncached lookups per user
+const NON_ADMIN_DAILY_LIVE_CAP = 25;     // Max fresh live lookups/day per non-admin user
+
+const biasReportCache = new Map();       // key: symbol -> { report, fetchedAt }
+const lastLiveBiasAt = new Map();        // key: userId -> timestamp
+const dailyLiveBiasCount = new Map();    // key: `${userId}:${utcDate}` -> count
+
+function getUtcDateKey(now = Date.now()) {
+  return new Date(now).toISOString().slice(0, 10);
+}
+
+function getCachedBiasReport(symbol) {
+  const entry = biasReportCache.get(symbol);
+  if (!entry) return null;
+  if (Date.now() - entry.fetchedAt > BIAS_CACHE_TTL_MS) return null;
+  return entry.report;
+}
+
+function setCachedBiasReport(symbol, report) {
+  if (!report) return;
+  biasReportCache.set(symbol, { report, fetchedAt: Date.now() });
+}
+
+function checkNonAdminLiveBiasQuota(userId) {
+  if (isAdminUser({ from: { id: userId } })) {
+    return { allowed: true };
+  }
+
+  const now = Date.now();
+  const lastAt = lastLiveBiasAt.get(userId) || 0;
+  const elapsed = now - lastAt;
+  if (elapsed < BIAS_COOLDOWN_MS) {
+    const waitSec = Math.ceil((BIAS_COOLDOWN_MS - elapsed) / 1000);
+    return { allowed: false, reason: `Please wait ${waitSec}s before running another live pair check.` };
+  }
+
+  const dateKey = `${userId}:${getUtcDateKey(now)}`;
+  const usedToday = dailyLiveBiasCount.get(dateKey) || 0;
+  if (usedToday >= NON_ADMIN_DAILY_LIVE_CAP) {
+    return { allowed: false, reason: `Daily live pair-check limit (${NON_ADMIN_DAILY_LIVE_CAP}) reached for today.` };
+  }
+
+  lastLiveBiasAt.set(userId, now);
+  dailyLiveBiasCount.set(dateKey, usedToday + 1);
+  return { allowed: true };
+}
+
 function triggerTwelveDataCooldown(cooldownMs = 65000) {
   const until = Date.now() + cooldownMs;
   if (until > tdCooldownUntil) {
@@ -3836,32 +3884,35 @@ let argument = parts[1];
     }
     
         if (command === "/bias" || command === "/bais") {
-      if (argument) {
-        const symbol = normalizeSymbol(argument);
-        await sendMessage(chatId, `Checking <b>${symbol}</b> W1, D1 & H4 structure...`);
-        const report = await getCachedStorylineReport(symbol);
-                const guidance = getAlignmentGuidanceLine({
-          w1Bias: report?.w1Bias,
-          d1Bias: report?.d1Bias,
-          hasConfirmation: Boolean(report?.fullMessage && report.fullMessage.includes("D1 tap ("))
-        });
-        await sendMessage(
-          chatId,
-          `${report.fullMessage}\n\n${guidance}`,
-          buildStorylineInlineKeyboard(symbol)
-        );
+  if (argument) {
+    const symbol = normalizeSymbol(argument);
+    const actorId = typeof msg !== "undefined" ? (msg?.from?.id ?? chatId) : chatId;
+
+    let report = getCachedBiasReport(symbol);
+    if (!report) {
+      const quota = checkNonAdminLiveBiasQuota(actorId);
+      if (!quota.allowed) {
+        await sendMessage(chatId, quota.reason);
         return;
       }
+      await sendMessage(chatId, `Checking <b>${symbol}</b> W1, D1 & H4 structure...`);
+      report = await getCachedStorylineReport(symbol);
+      setCachedBiasReport(symbol, report);
+    }
 
-      const activePairs = await databaseRequest(
-        `watchlist?chat_id=eq.${chatId}&is_active=eq.true`
-      );
-
-      if (!activePairs || activePairs.length === 0) {
-        await sendMessage(chatId, "Your watchlist is empty. Add a pair first with <code>/add GBPUSD</code>.");
-        return;
-      }
-
+    const guidance = getAlignmentGuidanceLine({
+      w1Bias: report?.w1Bias,
+      d1Bias: report?.d1Bias,
+      hasConfirmation: Boolean(report?.fullMessage && report.fullMessage.length > 0),
+    });
+    await sendMessage(
+      chatId,
+      `${report.fullMessage}\n\n${guidance}`,
+      buildStorylineInlineKeyboard(symbol)
+    );
+    return;
+  }
+          
       await sendMessage(
         chatId,
         `📊 <b>Scanning Bias (${activePairs.length} active pair${activePairs.length > 1 ? "s" : ""})...</b>`
@@ -4005,13 +4056,30 @@ let argument = parts[1];
     
 if (command === "/check") {
   const symbol = normalizeSymbol(argument || "GBPUSD");
-  await sendMessage(chatId, `Checking <b>${escapeHtml(symbol)}</b> W1, D1 & H4 structure...`);
+  const actorId = typeof msg !== "undefined" ? (msg?.from?.id ?? chatId) : chatId;
+
+  let report = getCachedBiasReport(symbol);
+  let fromCache = Boolean(report);
+  if (!report) {
+    const quota = checkNonAdminLiveBiasQuota(actorId);
+    if (!quota.allowed) {
+      await sendMessage(chatId, quota.reason);
+      return;
+    }
+    await sendMessage(chatId, `Checking <b>${escapeHtml(symbol)}</b> W1, D1 & H4 structure...`);
+  }
+
   try {
-    const report = await getCachedStorylineReport(symbol);
+    if (!report) {
+      report = await getCachedStorylineReport(symbol);
+      if (!fromCache) {
+        setCachedBiasReport(symbol, report);
+      }
+    }
     const guidance = getAlignmentGuidanceLine({
       w1Bias: report?.w1Bias,
       d1Bias: report?.d1Bias,
-      hasConfirmation: Boolean(report?.fullMessage && report.fullMessage.includes("D1 tap ("))
+      hasConfirmation: Boolean(report?.fullMessage && report.fullMessage.length > 0),
     });
     await sendMessage(
       chatId,
