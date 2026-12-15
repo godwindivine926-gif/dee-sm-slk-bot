@@ -3543,6 +3543,27 @@ app.get("/", (req, res) => {
   res.send("DEE SM SLK BOT is running.");
 });
 
+async function getAllBroadcastChatIds() {
+  const ids = new Set();
+
+  for (const table of ["bot_users", "watchlist"]) {
+    try {
+      const rows = await databaseRequest(`${table}?select=chat_id`);
+      if (Array.isArray(rows)) {
+        for (const r of rows) {
+          const parsed = Number(r.chat_id);
+          if (Number.isSafeInteger(parsed) && parsed !== 0) {
+            ids.add(parsed);
+          }
+        }
+      }
+    } catch (err) {
+      // Safe fallback if an optional table is absent
+    }
+  }
+
+  return [...ids];
+}
 app.post("/webhook", async (req, res) => {
   res.sendStatus(200);
 
