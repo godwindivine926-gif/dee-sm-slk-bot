@@ -3196,12 +3196,15 @@ async function buildWatchlistAlignmentOverview(chatId, title = "WATCHLIST MTF OV
       `Checking W1, D1, and H4 alignment across <b>${rows.length}</b> watchlist pairs...`
     );
   }
-  const h4Aligned = [];
+    const h4Aligned = [];
   const w1d1BaseOnly = [];
   const otherPairs = [];
+  const seenSymbols = new Set();
 
   for (const r of rows) {
     const sym = normalizeSymbol(r.symbol);
+    if (!sym || seenSymbols.has(sym)) continue;
+    seenSymbols.add(sym);
     try {
       const rep = await getCachedStorylineReport(sym);
       const hasAlignedW1D1 =
