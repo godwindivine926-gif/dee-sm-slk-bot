@@ -4860,15 +4860,10 @@ scanItems.push({
   closeTimeLabel: typeof formatWatTimestamp === "function" ? formatWatTimestamp() : ""
 });
 
-sentPairs.push(
-  `${matchedCount}. ${emoji} <b>${symbol}</b> - ${w1Setup?.reason || wBias}`
-);       
-    );
-  }
-  }
-  }
-} catch (err) {
-        console.warn("[SCAN] Error on pair:", symbol, err && err.message ? err.message : err);
+      sentPairs.push(`${matchedCount}. ${emoji} <b>${symbol}</b> - ${w1Setup?.reason || wBias}`);
+    }
+  } catch (err) {
+    console.warn("[SCAN] Error on pair:", symbol, err && err.message);
       }
 
       if (matchedCount < targetCount && i < scanList.length - 1) {
