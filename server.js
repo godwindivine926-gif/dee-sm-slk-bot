@@ -5742,11 +5742,15 @@ function startWatchlistMonitor() {
     );
   }, 15000);
 
-  setInterval(() => {
-    runScheduledMonitorCycle().catch(err =>
-      console.error("Interval monitor cycle error:", err.message)
-    );
-  }, MONITOR_INTERVAL_MS);
+    setInterval(() => {
+    const h4Slot = getCurrentH4CloseSlot();
+    if (h4Slot && h4Slot !== lastH4WatchlistSlotRun) {
+      lastH4WatchlistSlotRun = h4Slot;
+      runScheduledMonitorCycle().catch((err) =>
+        console.error("H4 watchlist monitor cycle error:", err.message)
+      );
+    }
+  }, 60 * 1000);
 }
 
 // =====================================
