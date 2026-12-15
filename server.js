@@ -3733,6 +3733,36 @@ let argument = parts[1];
   );
   return;
 }
+    if (command === "/broadcast") {
+  const textToSend = message.text.trim().replace(/^\/broadcast(?:@\S+)?\s*/i, "");
+  if (!textToSend) {
+    await sendMessage(chatId, "Usage: <code>/broadcast Your message here</code>");
+    return;
+  }
+
+  const recipients = await getAllBroadcastChatIds();
+  if (!recipients.length) {
+    await sendMessage(chatId, "No recipients found.");
+    return;
+  }
+
+  let sentCount = 0;
+  let failedCount = 0;
+
+  for (const targetId of recipients) {
+    try {
+      await sendMessage(targetId, escapeHtml(textToSend));
+      sentCount += 1;
+    } catch (err) {
+      failedCount += 1;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 120));
+  }
+
+  await sendMessage(chatId, `Sent: <b>${sentCount}</b> · Failed: <b>${failedCount}</b>`);
+  return;
+    }
+    
         if (command === "/risk") {
       await sendMessage(chatId, formatRiskCalculationReply(parts));
       return;
