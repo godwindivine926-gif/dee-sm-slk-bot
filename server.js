@@ -4904,7 +4904,7 @@ scanItems.push({
               ? buildStorylineInlineKeyboard(symbol)
               : undefined
           );
-                    await new Promise(resolve => setTimeout(resolve, 250));
+                  await new Promise(resolve => setTimeout(resolve, 250));
         }
       }
     }
@@ -4912,12 +4912,12 @@ scanItems.push({
       } catch (err) {
         console.warn("[SCAN] Error on pair:", symbol, err && err.message);
       }
-    
+
       if (matchedCount < targetCount && i < scanList.length - 1) {
         await new Promise(resolve => setTimeout(resolve, paceMs));
       }
     }
-
+    
     const headerLabel = `${triggerLabel} — ${typeof formatWatTimestamp === "function" ? formatWatTimestamp() : ""}`.trim();
 const compiledReport = buildConsolidatedScanReport(scanItems, lastMarketScanState, headerLabel);
 const reportChunks = splitTelegramReport(compiledReport);
