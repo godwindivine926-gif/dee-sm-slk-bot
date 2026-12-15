@@ -4790,7 +4790,7 @@ async function getActiveTargetChatIds() {
       console.log("[SCAN] Checking pair:", symbol, { matchedCount, targetCount });
 
       try {
-        const rawW1 = await getMarketCandles(symbol, "1week", 100);
+      const rawW1 = await getMarketCandles(symbol, "1week", 100);
         await new Promise(resolve => setTimeout(resolve, 8500));
         const rawD1 = await getMarketCandles(symbol, "1day", 150);
 
@@ -4799,8 +4799,9 @@ async function getActiveTargetChatIds() {
           filterCompletedWeeklyCandles(rawW1).candles,
           d1Candles
         );
-        const recentW1Candles = Array.isArray(w1Candles) ? w1Candles.slice(-16) : [];
-        
+        const w1Candles = prepareStorylineCandles(mergedW1, { excludeWeekends: false });
+        const recentW1Candles = w1Candles.slice(-16);
+
         if (d1Candles.length >= 5) {
           const d1Structure = detectDailyStructure(d1Candles);
           const w1Setup = evaluateLastWeekCloseSetup(w1Candles, d1Structure?.keyLevels || []);
