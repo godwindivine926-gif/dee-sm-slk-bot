@@ -3814,33 +3814,70 @@ let argument = parts[1];
     }
     
         if (command === "/add") {
-      if (!argument) {
-        await sendMessage(chatId, "Example: /add GBPUSD");
-        return;
-      }
+  const rawList = message.text.trim().replace(/^\/\w+(?:@\S+)?\s*/i, "");
+  const rawTokens = rawList
+    .split(/[\s,;\n]+/)
+    .map(t => t.trim())
+    .filter(Boolean);
 
-      const symbol = normalizeSymbol(argument);
+  if (!rawTokens.length) {
+    await sendMessage(chatId, "Example: <code>/add EURUSD GBPUSD XAUUSD</code> or <code>/add EUR/USD, BTC/USD</code>");
+    return;
+  }
 
-      const existing = await databaseRequest(
-        `watchlist?chat_id=eq.${chatId}&symbol=eq.${encodeURIComponent(symbol)}`
-      );
+  const symbols = [...new Set(rawTokens.map(normalizeSymbol).filter(Boolean))];
+  const existing = await databaseRequest(
+    `watchlist?chat_id=eq.${chatId}&select=symbol,is_active`
+  );
+  const existingMap = new Map(
+    (Array.isArray(existing) ? existing : []).map(r => [normalizeSymbol(r.symbol), r])
+  );
 
-      if (existing.length) {
-        await sendMessage(chatId, `${symbol} is already on your watchlist.`);
-        return;
-      }
+  const added = [];
+  const reactivated = [];
+  const alreadyPresent = [];
 
+  for (const sym of symbols) {
+    const prev = existingMap.get(sym);
+    if (!prev) {
       await databaseRequest("watchlist", "POST", {
         chat_id: chatId,
-        symbol,
+        symbol: sym,
         is_active: true
       });
+      added.push(sym);
+    } else if (!prev.is_active) {
+      await databaseRequest(
+        `watchlist?chat_id=eq.${chatId}&symbol=eq.${encodeURIComponent(sym)}`,
+        "PATCH",
+        { is_active: true }
+      );
+      reactivated.push(sym);
+    } else {
+      alreadyPresent.push(sym);
+    }
+  }
 
-      await sendMessage(chatId, `${symbol} added.`);
-      return;
+  const lines = [];
+  if (added.length) lines.push(`✅ <b>Added:</b> ${added.map(escapeHtml).join(", ")}`);
+  if (reactivated.length) lines.push(`🟢 <b>Reactivated:</b> ${reactivated.map(escapeHtml).join(", ")}`);
+  if (alreadyPresent.length) lines.push(`ℹ️ <b>Already on watchlist:</b> ${alreadyPresent.map(escapeHtml).join(", ")}`);
+
+  await sendMessage(chatId, lines.join("\n"));
+  return;
         }
-    
-
+    if (command === "/clearwatchlist" || command === "/clear") {
+  await databaseRequest(
+    `watchlist?chat_id=eq.${chatId}`,
+    "DELETE"
+  );
+  await sendMessage(
+    chatId,
+    `🗑 <b>Watchlist cleared.</b> All pairs for this chat have been removed.`
+  );
+  return;
+    }
+  
     if (command === "/remove") {
       if (!argument) {
         await sendMessage(chatId, "Example: /remove GBPUSD");
