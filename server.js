@@ -3245,6 +3245,67 @@ async function buildWatchlistAlignmentOverview(chatId, title = "WATCHLIST MTF OV
   return sections.join("\n\n");
 }
 
+let lastWeeklyRunKey = "";
+let lastDailyFiveAmRunKey = "";
+let notifiedWatchlistAligned = new Set();
+
+function getWatParts(date = new Date()) {
+  // WAT is UTC+1
+  const wat = new Date(date.getTime() + 60 * 60 * 1000);
+  return {
+    dayOfWeek: wat.getUTCDay(), // 0 = Sunday
+    hour: wat.getUTCHours(),
+    minute: wat.getUTCMinutes(),
+    dateKey: wat.toISOString().slice(0, 10) // YYYY-MM-DD in WAT
+  };
+}
+
+function resetDailyAlignedState() {
+  notifiedWatchlistAligned.clear();
+}
+
+async function runScheduledBotJobs(targetChatId) {
+  const { dayOfWeek, hour, dateKey } = getWatParts();
+
+  // 1. Sunday 3:00 PM - 4:00 PM WAT (15:00 - 15:59 WAT): Weekly breakout/structure pairs list
+  if (dayOfWeek === 0 && hour === 15) {
+    const weeklyKey = `weekly-${dateKey}`;
+    if (lastWeeklyRunKey !== weeklyKey) {
+      lastWeeklyRunKey = weeklyKey;
+      try {
+        // Replace with your weekly pairs list builder/sender:
+        // const weeklyMsg = await buildWeeklyBreakoutPairsList(targetChatId);
+        // if (weeklyMsg) await sendMessage(targetChatId, weeklyMsg);
+        console.log(`Ran Sunday weekly pairs list for ${dateKey} (WAT)`);
+      } catch (err) {
+        console.error("Weekly Sunday job error:", err?.message || err);
+      }
+    }
+  }
+
+  // 2. Daily at 5:00 AM WAT (05:00 - 05:59 WAT): H4-close summary + watchlist alignment + reset
+  if (hour === 5) {
+    const dailyKey = `daily-5am-${dateKey}`;
+    if (lastDailyFiveAmRunKey !== dailyKey) {
+      lastDailyFiveAmRunKey = dailyKey;
+      try {
+        // Replace with your watchlist/pair items + formatAlignmentSummaryMessage:
+        // const items = await getDailyWatchlistSnapshotItems(targetChatId);
+        // const formatted = formatAlignmentSummaryMessage({
+        //   headerTitle: `H4 close 5:00 AM WAT (${dateKey})`,
+        //   items
+        // });
+        // await sendMessage(targetChatId, formatted);
+        console.log(`Ran daily 5 AM summary & watchlist alignment for ${dateKey} (WAT)`);
+      } catch (err) {
+        console.error("Daily 5 AM job error:", err?.message || err);
+      } finally {
+        resetDailyAlignedState();
+      }
+    }
+  }
+}
+
 async function handleNaturalConversation(chatId, rawText) {
   const text = String(rawText || "").trim();
   const lower = text.toLowerCase();
