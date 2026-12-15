@@ -3847,7 +3847,7 @@ if (command === "/check") {
     console.error(`/check failed for ${symbol}:`, err?.message || err);
     await sendMessage(
       chatId,
-      `⚠️ Couldn't complete <code>/check ${escapeHtml(symbol)}</code> right now: <code>${escapeHtml(err?.message || "Unknown error")}</code>`
+      `⚠️ Couldn't load <b>${escapeHtml(symbol)}</b> right now: <code>${escapeHtml(err?.message || "API limit or network error")}</code>`
     );
   }
   return;
