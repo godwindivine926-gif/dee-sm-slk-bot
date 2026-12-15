@@ -295,7 +295,7 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
   parts.push(["Aligned buys (W↑ D↑ H4↑)", ...(alignedBuys.length ? alignedBuys : ["None"])].join("\n"));
 
   if (justAligned.length > 0) {
-    parts.push(["Just aligned (back in HTF trend)", ...justAligned].join("\n"));
+    parts.push(["Pullback just ended, price now back in HTF trend (aligned again)", ...justAligned].join("\n"));
   }
 
   parts.push(["Pullback, wait (no buy, no sell)", ...(pullbacks.length ? pullbacks : ["None"])].join("\n"));
@@ -5131,8 +5131,10 @@ scanItems.push({
       }
     }
     
-    const headerLabel = `${triggerLabel} — ${typeof formatWatTimestamp === "function" ? formatWatTimestamp() : ""}`.trim();
-const compiledReport = buildConsolidatedScanReport(scanItems, lastMarketScanState, headerLabel);
+    const headerLabel = typeof formatWatTimestamp === "function"
+  ? `H4 close ${formatWatTimestamp()}`
+  : `${triggerLabel || "H4 close"}`.trim();
+    const compiledReport = buildConsolidatedScanReport(scanItems, lastMarketScanState, headerLabel);
 const reportChunks = splitTelegramReport(compiledReport);
 
 for (const chatId of recipients) {
