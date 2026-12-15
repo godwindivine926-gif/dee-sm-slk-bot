@@ -41,15 +41,31 @@ const activeChecks = new Set();
 // GENERAL HELPERS
 // =====================================
 let lastTdCallAt = 0;
+let tdCooldownUntil = 0;
 let tdCallChain = Promise.resolve();
+
+function triggerTwelveDataCooldown(cooldownMs = 65000) {
+  const until = Date.now() + cooldownMs;
+  if (until > tdCooldownUntil) {
+    tdCooldownUntil = until;
+  }
+}
 
 function paceTwelveDataCredit(fn) {
   const exec = async () => {
-    const wait = Math.max(0, lastTdCallAt + TD_MIN_INTERVAL_MS - Date.now());
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    const now = Date.now();
+    const cooldownWait = Math.max(0, tdCooldownUntil - now);
+    const intervalWait = Math.max(0, lastTdCallAt + TD_MIN_INTERVAL_MS - (now + cooldownWait));
+    const totalWait = cooldownWait + intervalWait;
+
+    if (totalWait > 0) {
+      await new Promise((r) => setTimeout(r, totalWait));
+    }
+
     lastTdCallAt = Date.now();
     return fn();
   };
+
   const next = tdCallChain.then(exec, exec);
   tdCallChain = next.catch(() => {});
   return next;
@@ -497,12 +513,14 @@ async function getMarketCandles(symbol, interval, outputsize = 150, retries = 2)
     throw new Error("TWELVE_DATA_API_KEY is missing.");
   }
 
+  const normalizedSym = normalizeSymbol(symbol);
+
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const response = await paceTwelveDataCredit(() =>
         axios.get("https://api.twelvedata.com/time_series", {
           params: {
-            symbol: normalizeSymbol(symbol),
+            symbol: normalizedSym,
             interval,
             outputsize,
             apikey: TWELVE_DATA_API_KEY
@@ -511,35 +529,48 @@ async function getMarketCandles(symbol, interval, outputsize = 150, retries = 2)
         })
       );
 
-      if (response.data?.status === "error" || !Array.isArray(response.data?.values)) {
-        const msg = response.data?.message || "Market data unavailable.";
-        const code = response.data?.code;
-        if (
+      const data = response?.data;
+      if (!data || data.status === "error" || !Array.isArray(data.values)) {
+        const msg = data?.message || "Market data unavailable.";
+        const code = data?.code;
+        const isRateLimitBody =
           code === 429 ||
           String(msg).includes("429") ||
           String(msg).toLowerCase().includes("run out of api credits") ||
-          String(msg).toLowerCase().includes("rate limit")
-        ) {
+          String(msg).toLowerCase().includes("rate limit");
+
+        if (isRateLimitBody) {
+          triggerTwelveDataCooldown(65000);
           if (attempt < retries) {
-            await new Promise(resolve => setTimeout(resolve, 65000));
             continue;
           }
         }
         throw new Error(msg);
       }
 
-      return response.data.values;
+      return data.values;
     } catch (error) {
       const status = error?.response?.status;
+      const bodyCode = error?.response?.data?.code;
+      const bodyMsg = String(error?.response?.data?.message || "");
+      const errMsg = String(error?.message || "");
+
       const isRateLimit =
         status === 429 ||
-        String(error?.message || "").includes("429") ||
-        String(error?.message || "").toLowerCase().includes("rate limit");
+        bodyCode === 429 ||
+        errMsg.includes("429") ||
+        bodyMsg.includes("429") ||
+        errMsg.toLowerCase().includes("rate limit") ||
+        bodyMsg.toLowerCase().includes("rate limit") ||
+        bodyMsg.toLowerCase().includes("run out of api credits");
 
-      if (isRateLimit && attempt < retries) {
-        await new Promise(resolve => setTimeout(resolve, 65000));
-        continue;
+      if (isRateLimit) {
+        triggerTwelveDataCooldown(65000);
+        if (attempt < retries) {
+          continue;
+        }
       }
+
       throw error;
     }
   }
