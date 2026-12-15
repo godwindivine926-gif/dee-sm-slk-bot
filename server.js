@@ -3701,17 +3701,23 @@ let argument = parts[1];
   await sendMessage(
     chatId,
     `<b>BOT COMMANDS</b>\n\n` +
-      `/add GBPUSD - Add pair\n` +
-      `/remove GBPUSD - Remove pair\n` +
+      `/add GBPUSD EURUSD - Add one or more pairs\n` +
+      `/remove GBPUSD - Remove a pair\n` +
+      `/clearwatchlist - Delete full watchlist\n` +
       `/watchlist - View pairs\n` +
       `/check GBPUSD - Check W1/D1/H4 & EBOs\n` +
+      `/bias [PAIR] - Check W1, D1 & H4 bias\n` +
+      `/alerts - Toggle alert filters\n` +
       `/pause - Pause monitoring\n` +
       `/resume - Resume monitoring\n` +
       `/weekly - Previous week's events\n` +
-      `/scan - Scan pairs for W1 + D1 setups`
+      `/scan - Scan pairs for W1 + D1 setups\n` +
+      `/risk [bal] [risk%] [pips] - Position size helper\n` +
+      `/status - Bot status`
   );
   return;
     }
+    
     if (command === "/alerts") {
   const settings = await getAlertSettings(chatId);
   await sendMessage(chatId, formatAlertsMenuText(settings), buildAlertsKeyboard(settings));
