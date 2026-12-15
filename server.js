@@ -4480,13 +4480,16 @@ const activeTapTs =
   d1Candles,
   h4Candles
 });
-              } catch (err) {
+                     } catch (err) {
         console.error(`Monitor fetch error for ${symbol}:`, err.message);
+        if (err && String(err.message).includes("429")) {
+          await new Promise(resolve => setTimeout(resolve, 65000));
+        }
       }
 
-            await new Promise(resolve => setTimeout(resolve, 8500));
+      await new Promise(resolve => setTimeout(resolve, 12000));
     }
-
+    
     for (const row of activeRows) {
       const chatId = parseChatId(row.chat_id);
       const symbol = normalizeSymbol(row.symbol);
