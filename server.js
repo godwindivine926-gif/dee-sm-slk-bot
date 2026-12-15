@@ -3905,11 +3905,13 @@ let argument = parts[1];
       d1Bias: report?.d1Bias,
       hasConfirmation: Boolean(report?.fullMessage && report.fullMessage.length > 0),
     });
-    await sendMessage(
-      chatId,
-      `${report.fullMessage}\n\n${guidance}`,
-      buildStorylineInlineKeyboard(symbol)
-    );
+          await sendMessage(
+        chatId,
+        `${report.fullMessage}\n\n${guidance}`,
+        buildStorylineInlineKeyboard(symbol)
+      );
+      return;
+  }
     const activePairs = await databaseRequest(
   `watchlist?chat_id=eq.${chatId}&is_active=eq.true`
 );
@@ -3917,9 +3919,6 @@ if (!activePairs || activePairs.length === 0) {
   await sendMessage(chatId, "Your watchlist is empty. Add a pair first.");
   return;
 }
-    return;
-  }
-          
       await sendMessage(
         chatId,
         `📊 <b>Scanning Bias (${activePairs.length} active pair${activePairs.length > 1 ? "s" : ""})...</b>`
