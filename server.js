@@ -3800,8 +3800,9 @@ let argument = parts[1];
       return;
         }
     
-    if (command === "/scan") {
-    if (!isAdminUser(msg)) {
+      if (command === "/scan") {
+    const scanActor = typeof msg !== "undefined" ? msg : { chat: { id: chatId } };
+    if (!isAdminUser(scanActor)) {
       await sendMessage(chatId, "Manual full scans are restricted to admin only.");
       return;
     }
