@@ -12,6 +12,8 @@ const BOT_TOKEN = process.env.BOT_TOKEN;
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const TWELVE_DATA_API_KEY = process.env.TWELVE_DATA_API_KEY;
+const TD_CREDITS_PER_MIN = Math.max(1, Number(process.env.TD_CREDITS_PER_MIN || 8));
+const TD_MIN_INTERVAL_MS = Math.ceil(60000 / Math.max(1, TD_CREDITS_PER_MIN - 1));
 
 for (const [name, value] of [
   ["BOT_TOKEN", BOT_TOKEN],
@@ -38,7 +40,304 @@ const activeChecks = new Set();
 // =====================================
 // GENERAL HELPERS
 // =====================================
+let lastTdCallAt = 0;
+let tdCallChain = Promise.resolve();
 
+function paceTwelveDataCredit(fn) {
+  const exec = async () => {
+    const wait = Math.max(0, lastTdCallAt + TD_MIN_INTERVAL_MS - Date.now());
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    lastTdCallAt = Date.now();
+    return fn();
+  };
+  const next = tdCallChain.then(exec, exec);
+  tdCallChain = next.catch(() => {});
+  return next;
+}
+
+async function fetchTwelveDataSeries(displaySymbol, interval, outputsize = 60) {
+  const tdSymbol = normalizeSymbol(displaySymbol);
+  if (!tdSymbol || !TWELVE_DATA_API_KEY) return [];
+
+  return paceTwelveDataCredit(async () => {
+    const url = new URL("https://api.twelvedata.com/time_series");
+    url.searchParams.set("symbol", tdSymbol);
+    url.searchParams.set("interval", interval);
+    url.searchParams.set("outputsize", String(outputsize));
+    url.searchParams.set("apikey", TWELVE_DATA_API_KEY);
+
+    const res = await fetch(url.toString());
+    if (res.status === 429) {
+      const err = new Error(`Twelve Data 429 on ${tdSymbol} (${interval})`);
+      err.response = { status: 429 };
+      throw err;
+    }
+
+    const json = await res.json();
+    if (json?.status === "error" || !Array.isArray(json?.values)) {
+      if (json?.code === 429) {
+        const err = new Error(json?.message || `Twelve Data rate limit on ${tdSymbol}`);
+        err.response = { status: 429 };
+        throw err;
+      }
+      return [];
+    }
+
+    return json.values
+      .slice()
+      .reverse()
+      .map((c) => ({
+        datetime: c.datetime,
+        open: Number(c.open),
+        high: Number(c.high),
+        low: Number(c.low),
+        close: Number(c.close)
+      }));
+  });
+}
+const DEFAULT_MARKET_SYMBOLS = [
+  // Majors & Crosses
+  "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "USDCAD", "AUDUSD", "NZDUSD",
+  "EURGBP", "EURJPY", "EURCHF", "EURAUD", "EURCAD", "EURNZD",
+  "GBPJPY", "GBPCHF", "GBPAUD", "GBPCAD", "GBPNZD",
+  "AUDJPY", "AUDCHF", "AUDCAD", "AUDNZD",
+  "NZDJPY", "NZDCHF", "NZDCAD",
+  "CADJPY", "CADCHF", "CHFJPY",
+  // Metals, Energies & Indices
+  "XAUUSD", "XAGUSD", "USOIL",
+  "US30", "NAS100", "SPX500", "GER40", "UK100", "JP225",
+  // Crypto
+  "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "LINKUSDT"
+];
+
+function getScannerSymbols(extraSymbols = []) {
+  const combined = [...DEFAULT_MARKET_SYMBOLS, ...(Array.isArray(extraSymbols) ? extraSymbols : [])];
+  return [...new Set(combined.map((s) => String(s || "").trim().toUpperCase()).filter(Boolean))];
+}
+
+const SCAN_CONCURRENCY = 2;
+const SCAN_STAGGER_MS = 350;
+const TELEGRAM_SAFE_MAX_CHARS = 3600;
+
+function isRetryableScanError(err) {
+  const status = err?.response?.status;
+  const code = err?.code;
+  const msg = String(err?.message || "").toLowerCase();
+  return (
+    status === 429 ||
+    status === 502 ||
+    status === 503 ||
+    status === 504 ||
+    code === "ECONNABORTED" ||
+    code === "ETIMEDOUT" ||
+    code === "ECONNRESET" ||
+    msg.includes("rate limit") ||
+    msg.includes("too many requests") ||
+    msg.includes("timeout")
+  );
+}
+
+async function analyzeSymbolWithRetry(symbol, analyzeSymbolFn, maxRetries = 3) {
+  let attempt = 0;
+  while (true) {
+    try {
+      return await analyzeSymbolFn(symbol);
+    } catch (err) {
+      attempt += 1;
+      if (attempt > maxRetries || !isRetryableScanError(err)) {
+        console.warn(`Scanner skipped ${symbol}:`, err?.message || err);
+        return null;
+      }
+      const backoffMs = Math.min(15000, 1000 * Math.pow(2, attempt - 1)) + Math.floor(Math.random() * 400);
+      await new Promise((r) => setTimeout(r, backoffMs));
+    }
+  }
+}
+
+async function runFullMarketScan(symbols, analyzeSymbolFn, { concurrency = SCAN_CONCURRENCY, staggerMs = SCAN_STAGGER_MS } = {}) {
+  const results = [];
+  let index = 0;
+
+  async function worker() {
+    while (index < symbols.length) {
+      const currentIdx = index++;
+      const sym = symbols[currentIdx];
+      if (currentIdx > 0 && staggerMs > 0) {
+        await new Promise((r) => setTimeout(r, staggerMs));
+      }
+      const data = await analyzeSymbolWithRetry(sym, analyzeSymbolFn);
+      if (data && data.symbol) {
+        results.push(data);
+      }
+    }
+  }
+
+  const workers = Array.from({ length: Math.min(concurrency, symbols.length) }, () => worker());
+  await Promise.all(workers);
+
+  const orderMap = new Map(symbols.map((s, i) => [s, i]));
+  results.sort((a, b) => (orderMap.get(a.symbol) ?? 9999) - (orderMap.get(b.symbol) ?? 9999));
+
+  return results;
+}
+
+function arrowForBias(bias) {
+  if (bias === "BULLISH") return "↑";
+  if (bias === "BEARISH") return "↓";
+  return "•";
+}
+
+function labelForState(bucket, bias) {
+  const dir = bias === "BULLISH" ? "buys" : bias === "BEARISH" ? "sells" : "neutral";
+  if (bucket === "ALIGNED") return `aligned ${dir}`;
+  if (bucket === "PULLBACK") return `pullback in ${dir}`;
+  if (bucket === "CONSOLIDATION") return `consolidation in ${dir}`;
+  return "not aligned";
+}
+
+function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLabel = "") {
+  const alignedSells = [];
+  const alignedBuys = [];
+  const justAligned = [];
+  const pullbacks = [];
+  const consolidations = [];
+  const notAligned = [];
+  const changes = [];
+
+  for (const item of scanItems) {
+    const {
+      symbol,
+      wBias = "NEUTRAL",
+      dBias = "NEUTRAL",
+      h4Bias = "NEUTRAL",
+      isConsolidation = false,
+      boxRange = "",
+      justRealigned = false,
+      closePrice = null,
+      closeTimeLabel = ""
+    } = item;
+
+    const wArrow = arrowForBias(wBias);
+    const dArrow = arrowForBias(dBias);
+    const h4Arrow = arrowForBias(h4Bias);
+
+    const isBearAligned = wBias === "BEARISH" && dBias === "BEARISH" && h4Bias === "BEARISH";
+    const isBullAligned = wBias === "BULLISH" && dBias === "BULLISH" && h4Bias === "BULLISH";
+    const wdDisagree =
+      (wBias === "BULLISH" && dBias === "BEARISH") ||
+      (wBias === "BEARISH" && dBias === "BULLISH") ||
+      wBias === "NEUTRAL" ||
+      dBias === "NEUTRAL";
+
+    let bucket = "NOT_ALIGNED";
+    let bias = "NEUTRAL";
+
+    if (isConsolidation) {
+      bucket = "CONSOLIDATION";
+      bias = dBias !== "NEUTRAL" ? dBias : wBias;
+      const boxText = boxRange ? ` box ${boxRange}` : "";
+      consolidations.push(`${symbol} (W${wArrow} D${dArrow})${boxText}`);
+    } else if (isBearAligned) {
+      bucket = "ALIGNED";
+      bias = "BEARISH";
+      alignedSells.push(symbol);
+      if (justRealigned) {
+        const pricePart = closePrice != null ? ` · closed ${closePrice}` : "";
+        const timePart = closeTimeLabel ? ` at ${closeTimeLabel}` : "";
+        justAligned.push(`${symbol} sell${pricePart}${timePart}`);
+      }
+    } else if (isBullAligned) {
+      bucket = "ALIGNED";
+      bias = "BULLISH";
+      alignedBuys.push(symbol);
+      if (justRealigned) {
+        const pricePart = closePrice != null ? ` · closed ${closePrice}` : "";
+        const timePart = closeTimeLabel ? ` at ${closeTimeLabel}` : "";
+        justAligned.push(`${symbol} buy${pricePart}${timePart}`);
+      }
+    } else if (wdDisagree) {
+      bucket = "NOT_ALIGNED";
+      notAligned.push(symbol);
+    } else {
+      bucket = "PULLBACK";
+      bias = dBias;
+      pullbacks.push(`${symbol} W${wArrow} D${dArrow} H4${h4Arrow}`);
+    }
+
+    const prev = previousStateMap[symbol];
+    if (prev && (prev.bucket !== bucket || prev.bias !== bias)) {
+      changes.push(`${symbol} ${labelForState(prev.bucket, prev.bias)} → ${labelForState(bucket, bias)}`);
+    }
+
+    previousStateMap[symbol] = { bucket, bias };
+  }
+
+  const parts = [];
+  if (headerLabel) parts.push(headerLabel);
+
+  parts.push(["Aligned sells (W↓ D↓ H4↓)", ...(alignedSells.length ? alignedSells : ["None"])].join("\n"));
+  parts.push(["Aligned buys (W↑ D↑ H4↑)", ...(alignedBuys.length ? alignedBuys : ["None"])].join("\n"));
+
+  if (justAligned.length > 0) {
+    parts.push(["Just aligned (back in HTF trend)", ...justAligned].join("\n"));
+  }
+
+  parts.push(["Pullback, wait (no buy, no sell)", ...(pullbacks.length ? pullbacks : ["None"])].join("\n"));
+  parts.push(["Consolidation, skip breakouts inside", ...(consolidations.length ? consolidations : ["None"])].join("\n"));
+  parts.push(`Not aligned (W and D disagree): ${notAligned.length ? notAligned.join(", ") : "None"}`);
+  parts.push(`Changed since last list: ${changes.length ? changes.join("; ") : "None"}`);
+
+  return parts.join("\n\n");
+}
+
+function splitTelegramReport(text, maxChars = TELEGRAM_SAFE_MAX_CHARS) {
+  if (!text || text.length <= maxChars) return [text || ""];
+
+  const blocks = text.split("\n\n");
+  const chunks = [];
+  let current = "";
+
+  for (const block of blocks) {
+    const candidate = current ? `${current}\n\n${block}` : block;
+    if (candidate.length <= maxChars) {
+      current = candidate;
+      continue;
+    }
+    if (current) {
+      chunks.push(current);
+      current = "";
+    }
+    if (block.length <= maxChars) {
+      current = block;
+    } else {
+      for (const line of block.split("\n")) {
+        const lineCandidate = current ? `${current}\n${line}` : line;
+        if (lineCandidate.length <= maxChars) {
+          current = lineCandidate;
+        } else {
+          if (current) chunks.push(current);
+          current = line;
+        }
+      }
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+async function sendCompiledMarketReport(sendTextFn, symbols, analyzeSymbolFn, previousStateMap, headerLabel) {
+  const scanItems = await runFullMarketScan(symbols, analyzeSymbolFn);
+  const reportText = buildConsolidatedScanReport(scanItems, previousStateMap, headerLabel);
+  const parts = splitTelegramReport(reportText);
+
+  for (let i = 0; i < parts.length; i++) {
+    await sendTextFn(parts[i]);
+    if (i < parts.length - 1) {
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+}
+  
 function normalizeSymbol(input) {
   let symbol = String(input || "EUR/USD")
     .trim()
@@ -4499,8 +4798,8 @@ async function getActiveTargetChatIds() {
           filterCompletedWeeklyCandles(rawW1).candles,
           d1Candles
         );
-        const w1Candles = prepareStorylineCandles(mergedW1, { excludeWeekends: false });
-
+        const recentW1Candles = Array.isArray(w1Candles) ? w1Candles.slice(-16) : [];
+        
         if (d1Candles.length >= 5) {
           const d1Structure = detectDailyStructure(d1Candles);
           const w1Setup = evaluateLastWeekCloseSetup(w1Candles, d1Structure?.keyLevels || []);
@@ -4541,24 +4840,29 @@ async function getActiveTargetChatIds() {
                 const emoji = w1Setup.bias === "BULLISH" ? "🟢" : "🔴";
 const d1BreakDir = latestBreak.bias || w1Setup.bias || "";
 const d1ScanLabel = `${d1BreakDir ? `${d1BreakDir} ` : ""}${latestBreak.type}`;
-const msg =
-  `${emoji} <b>${triggerLabel} (${matchedCount}/${targetCount}) — ${symbol}</b>\n\n` +
-  `W1: <b>${escapeHtml(w1Setup.reason)}</b> · ${formatBreakDate12h(w1Setup.weekDate)}\n` +
-  `D1: <b>${escapeHtml(d1ScanLabel)}</b> @ <b>${formatPrice(latestBreak.close)}</b> · ${formatBreakDate12h(latestBreak.datetime)}\n` +
-  `Next: Watch for D1 tap & H4 ${w1Setup.bias} breakout\n\n` +
-  `Sent ${formatWatTimestamp()}\n\n` +
-  `<i>Not an entry signal — bias context only.</i>`;
-                
-                for (const recipientChatId of newChatsForSetup) {
-                  await sendMessage(recipientChatId, msg, buildStorylineInlineKeyboard(symbol));
-                }
+const wBias = w1Setup?.bias || "NEUTRAL";
+const dBias = d1BreakDir === "BULLISH" || d1BreakDir === "BEARISH"
+  ? d1BreakDir
+  : (d1Structure?.direction === "BULLISH" || d1Structure?.direction === "BEARISH"
+    ? d1Structure.direction
+    : "NEUTRAL");
+const h4Bias = dBias;
 
-                sentPairs.push(
-                  `${matchedCount}. ${emoji} <b>${symbol}</b> · ${w1Setup.bias} (${latestBreak.type} @ ${formatPrice(latestBreak.close)})`
-                );
-              }
-            }
-          }
+scanItems.push({
+  symbol,
+  wBias,
+  dBias,
+  h4Bias,
+  isConsolidation: false,
+  boxRange: "",
+  justRealigned: false,
+  closePrice: latestBreak?.close ?? null,
+  closeTimeLabel: typeof formatWatTimestamp === "function" ? formatWatTimestamp() : ""
+});
+
+sentPairs.push(
+  `${matchedCount}. ${emoji} <b>${symbol}</b> - ${w1Setup?.reason || wBias}`
+);       
         }
       } catch (err) {
         console.warn("[SCAN] Error on pair:", symbol, err && err.message ? err.message : err);
@@ -4569,17 +4873,18 @@ const msg =
       }
     }
 
-    const summaryText = sentPairs.length > 0
-      ? `<b>📋 ${triggerLabel} — SENT PAIRS LIST (${sentPairs.length})</b>\n\n` +
-        `${sentPairs.join("\n")}\n\n` +
-        `Sent ${formatWatTimestamp()}`
-      : `<b>📋 ${triggerLabel} — SENT PAIRS LIST (0)</b>\n\n` +
-        `No qualifying W1 sweep/rejection + aligned D1 breakout pairs matched in this pass.\n\n` +
-        `Sent ${formatWatTimestamp()}`;
+    const headerLabel = `${triggerLabel} — ${typeof formatWatTimestamp === "function" ? formatWatTimestamp() : ""}`.trim();
+const compiledReport = buildConsolidatedScanReport(scanItems, lastMarketScanState, headerLabel);
+const reportChunks = splitTelegramReport(compiledReport);
 
-    for (const chatId of recipients) {
-      await sendMessage(chatId, summaryText);
+for (const chatId of recipients) {
+  for (let c = 0; c < reportChunks.length; c++) {
+    await sendMessage(chatId, reportChunks[c]);
+    if (c < reportChunks.length - 1) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
     }
+  }
+}
   } finally {
     isMarketScannerRunning = false;
     console.log("[SCAN] Finished:", { matchedCount, sentPairs });
