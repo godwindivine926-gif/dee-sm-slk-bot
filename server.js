@@ -4480,19 +4480,32 @@ const upperType = String(ebo.type || "").toUpperCase();
   }
   return !suppressAlert;
 }
-  
-async function scanWatchlistOnce() {
+
+function createCycleCandleFetcher(cycleCache = new Map()) {
+  return async function getCycleCandles(symbol, interval, outputsize) {
+    const key = `${normalizeSymbol(symbol)}:${interval}:${outputsize}`;
+    if (cycleCache.has(key)) {
+      return cycleCache.get(key);
+    }
+    const promise = getMarketCandles(symbol, interval, outputsize);
+    cycleCache.set(key, promise);
+    return promise;
+  };
+}
+
+async function scanWatchlistOnce(cycleCache = new Map()) {
   if (isMonitorRunning) return;
   if (!isWeekdayInWat()) return;
 
   isMonitorRunning = true;
   const isInitialSeedRun = !hasCompletedInitialSeed;
+  const getCycleCandles = createCycleCandleFetcher(cycleCache);
 
   try {
     const activeRows = await databaseRequest(
       "watchlist?is_active=eq.true&select=chat_id,symbol"
     );
-    
+
     if (!Array.isArray(activeRows) || !activeRows.length) {
       hasCompletedInitialSeed = true;
       return;
@@ -4503,12 +4516,10 @@ async function scanWatchlistOnce() {
 
     for (const symbol of symbols) {
       try {
-        const rawW1 = await getMarketCandles(symbol, "1week", 100);
-await new Promise(resolve => setTimeout(resolve, 8500));
-const rawD1 = await getMarketCandles(symbol, "1day", 150);
-await new Promise(resolve => setTimeout(resolve, 8500));
-const rawH4 = await getMarketCandles(symbol, "4h", 150);
-        
+        const rawW1 = await getCycleCandles(symbol, "1week", 100);
+        const rawD1 = await getCycleCandles(symbol, "1day", 150);
+        const rawH4 = await getCycleCandles(symbol, "4h", 150);
+        // ... keep the rest of your existing scanWatchlistOnce body intact
 
         const w1Candles = filterCompletedWeeklyCandles(rawW1).candles;
         const d1Candles = filterCompletedDailyCandles(rawD1).candles;
@@ -5307,7 +5318,7 @@ function evaluateH4BreakoutConfirmation(h4Candles, dailySummarySetup) {
   );
       }
 
-  async function runWatchlistDailySummaryAndH4Monitor(chatIds = null) {
+  async function runWatchlistDailySummaryAndH4Monitor(chatIds = null, cycleCache = new Map()) {
   let rows;
   try {
     rows = await databaseRequest("watchlist?is_active=eq.true&select=symbol,chat_id");
@@ -5319,6 +5330,7 @@ function evaluateH4BreakoutConfirmation(h4Candles, dailySummarySetup) {
   if (!Array.isArray(rows)) return;
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const getCycleCandles = createCycleCandleFetcher(cycleCache);
   const groupedBySymbol = new Map();
   for (const row of rows) {
     const symbol = normalizeSymbol(row.symbol);
@@ -5512,20 +5524,23 @@ async function runScheduledMonitorCycle() {
   if (isCycleRunning) return;
   isCycleRunning = true;
 
+  const cycleCache = new Map();
+
   try {
-        const recipients = await getActiveTargetChatIds();
+    const recipients = await getActiveTargetChatIds();
     for (const chatId of recipients) {
       await runScheduledBotJobs(chatId);
     }
-    await scanWatchlistOnce();
-    await runWatchlistDailySummaryAndH4Monitor();
+    await scanWatchlistOnce(cycleCache);
+    await runWatchlistDailySummaryAndH4Monitor(null, cycleCache);
   } catch (err) {
     console.error("Scheduled monitor cycle error:", err.message);
   } finally {
+    cycleCache.clear();
     isCycleRunning = false;
   }
 }
-
+      
 function startWatchlistMonitor() {
   setTimeout(() => {
     runScheduledMonitorCycle().catch(err =>
