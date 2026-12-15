@@ -44,6 +44,17 @@ let lastTdCallAt = 0;
 let tdCooldownUntil = 0;
 let tdCallChain = Promise.resolve();
 
+const ADMIN_IDS = new Set([7041812602]);
+
+function isAdminUser(msgOrCtx) {
+  const senderId =
+    msgOrCtx?.from?.id ??
+    msgOrCtx?.chat?.id ??
+    msgOrCtx?.senderId ??
+    msgOrCtx?.userId;
+  return ADMIN_IDS.has(Number(senderId)) || ADMIN_IDS.has(String(senderId));
+}
+
 function triggerTwelveDataCooldown(cooldownMs = 65000) {
   const until = Date.now() + cooldownMs;
   if (until > tdCooldownUntil) {
@@ -3790,6 +3801,11 @@ let argument = parts[1];
         }
     
     if (command === "/scan") {
+    if (!isAdminUser(msg)) {
+      await sendMessage(chatId, "Manual full scans are restricted to admin only.");
+      return;
+    }
+          
       if (isMarketScannerRunning) {
         await sendMessage(
           chatId,
