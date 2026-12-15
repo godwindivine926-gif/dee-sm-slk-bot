@@ -4480,7 +4480,7 @@ const activeTapTs =
   d1Candles,
   h4Candles
 });
-                     } catch (err) {
+                           } catch (err) {
         console.error(`Monitor fetch error for ${symbol}:`, err.message);
         if (err && String(err.message).includes("429")) {
           await new Promise(resolve => setTimeout(resolve, 65000));
@@ -4488,7 +4488,6 @@ const activeTapTs =
       }
 
       await new Promise(resolve => setTimeout(resolve, 12000));
-    }
     
     for (const row of activeRows) {
       const chatId = parseChatId(row.chat_id);
@@ -4863,7 +4862,51 @@ scanItems.push({
   closeTimeLabel: typeof formatWatTimestamp === "function" ? formatWatTimestamp() : ""
 });
         sentPairs.push(`${matchedCount}. ${emoji} <b>${symbol}</b> - ${w1Setup?.reason || wBias}`);
-      }
+             for (const recipientChatId of newChatsForSetup) {
+          const parsedCid = parseChatId(recipientChatId);
+          if (!parsedCid) continue;
+
+          try {
+            const existingRows = await databaseRequest(
+              `watchlist?chat_id=eq.${parsedCid}&symbol=eq.${encodeURIComponent(symbol)}&select=symbol,is_active`
+            );
+
+            if (!Array.isArray(existingRows) || existingRows.length === 0) {
+              await databaseRequest("watchlist", "POST", {
+                chat_id: parsedCid,
+                symbol,
+                is_active: true
+              });
+            } else if (!existingRows[0].is_active) {
+              await databaseRequest(
+                `watchlist?chat_id=eq.${parsedCid}&symbol=eq.${encodeURIComponent(symbol)}`,
+                "PATCH",
+                { is_active: true }
+              );
+            }
+          } catch (wlErr) {
+            console.warn("[SCAN] Watchlist sync skipped for pair:", symbol, wlErr && wlErr.message);
+          }
+
+          const pairNotificationMsg =
+            `<b>${emoji} ${escapeHtml(symbol)} — ${escapeHtml(wBias)} SETUP</b>\n` +
+            `• <b>W1:</b> ${escapeHtml(w1Setup?.reason || wBias)}\n` +
+            `• <b>D1 Break:</b> ${escapeHtml(d1ScanLabel)}\n` +
+            (latestBreak?.close !== undefined && latestBreak?.close !== null
+              ? `• <b>Break Close:</b> <code>${escapeHtml(String(latestBreak.close))}</code>\n`
+              : "") +
+            `<i>Added to watchlist — bias & structure context only.</i>`;
+
+          await sendMessage(
+            recipientChatId,
+            pairNotificationMsg,
+            typeof buildStorylineInlineKeyboard === "function"
+              ? buildStorylineInlineKeyboard(symbol)
+              : undefined
+          );
+          await new Promise(resolve => setTimeout(resolve, 250));
+             }
+              }
     }
   }
 } catch (err) {
