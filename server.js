@@ -5513,8 +5513,10 @@ async function runScheduledMonitorCycle() {
   isCycleRunning = true;
 
   try {
-    maybeRunStartOfWeekScan();
-    await maybeRunDailyRecap();
+        const recipients = await getActiveTargetChatIds();
+    for (const chatId of recipients) {
+      await runScheduledBotJobs(chatId);
+    }
     await scanWatchlistOnce();
     await runWatchlistDailySummaryAndH4Monitor();
   } catch (err) {
