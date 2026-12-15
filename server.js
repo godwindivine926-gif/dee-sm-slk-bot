@@ -3910,6 +3910,13 @@ let argument = parts[1];
       `${report.fullMessage}\n\n${guidance}`,
       buildStorylineInlineKeyboard(symbol)
     );
+    const activePairs = await databaseRequest(
+  `watchlist?chat_id=eq.${chatId}&is_active=eq.true`
+);
+if (!activePairs || activePairs.length === 0) {
+  await sendMessage(chatId, "Your watchlist is empty. Add a pair first.");
+  return;
+}
     return;
   }
           
