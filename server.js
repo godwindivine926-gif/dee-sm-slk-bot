@@ -5254,7 +5254,7 @@ function evaluateH4BreakoutConfirmation(h4Candles, dailySummarySetup) {
 
       if (activeBias !== "BULLISH" && activeBias !== "BEARISH") continue;
 
-      await new Promise(resolve => setTimeout(resolve, 8500));
+            await new Promise(resolve => setTimeout(resolve, 12000));
       const rawW1 = await getMarketCandles(symbol, "1week", 60);
       const w1Candles = prepareStorylineCandles(
         mergeWeeklyCandlesWithDailyFallback(
@@ -5303,7 +5303,7 @@ function evaluateH4BreakoutConfirmation(h4Candles, dailySummarySetup) {
 
       const activeSummaryEntry = dailySummaryStateByPair.get(symbol);
       if (activeSummaryEntry && activeSummaryEntry.setup?.bias === activeBias) {
-        await new Promise(resolve => setTimeout(resolve, 8500));
+        await new Promise(resolve => setTimeout(resolve, 12000));
         const rawH4 = await getMarketCandles(symbol, "4h", 120);
         const h4Candles = Array.isArray(rawH4) ? rawH4 : [];
 
@@ -5315,12 +5315,11 @@ function evaluateH4BreakoutConfirmation(h4Candles, dailySummarySetup) {
 
             const isDevelopingCandleStage = d1Candles.length > activeSummaryEntry.d1CountAtSummary;
             const stageLabel = isDevelopingCandleStage
-              ? "Developing D1 candle"
-              : "Post-prev-D1 close";
-
-            const emoji = h4Break.bias === "BULLISH" ? "🟢" : "🔴";
+              ? "Developing D1 candle after prev-day tap"
+              : "Prev-day D1 tap/close";
+            const badge = h4Break.bias === "BULLISH" ? "🟢" : "🔴";
             const confirmMsg =
-              `✅ ${emoji} <b>H4 BREAKOUT CONFIRMED — ${symbol}</b>\n\n` +
+              `${badge} <b>DAILY & 4H ALIGNED — ${escapeHtml(symbol)}</b>\n\n` +
               `Bias: <b>${h4Break.bias}</b> (${stageLabel})\n` +
               `H4: <b>${h4Break.summary}</b>\n` +
               `Prev D1 Close: ${formatBreakDate12h(activeSummaryEntry.setup.prevDayDate)}\n\n` +
@@ -5334,11 +5333,13 @@ function evaluateH4BreakoutConfirmation(h4Candles, dailySummarySetup) {
       }
     } catch (error) {
       console.error(`Watchlist daily summary / H4 monitor failed for ${symbol}:`, error.message);
+      if (error && String(error.message).includes("429")) {
+        await sleep(65000);
+      }
     }
-    await sleep(10000);
+    await sleep(12000);
   }
-}
-
+    
 let lastDailyDigestKey = null;
 
 async function maybeRunDailyRecap() {
