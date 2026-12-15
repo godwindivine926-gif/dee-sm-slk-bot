@@ -4816,10 +4816,7 @@ const activeTapTs =
   "BTC/USD", "ETH/USD",
 
   // Metals (2)
-  "XAU/USD",
-
-  // Indices (4)
-  "NDX",
+  "XAU/USD", "XAG/USD",
 
   // Forex Majors (7)
   "EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD", "USD/CAD", "NZD/USD",
