@@ -3392,6 +3392,7 @@ async function runScheduledBotJobs(targetChatId) {
       }
     }
   }
+}
   
 async function handleNaturalConversation(chatId, rawText) {
   const text = String(rawText || "").trim();
