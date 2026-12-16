@@ -5148,9 +5148,9 @@ async function getActiveTargetChatIds() {
     return [];
   }
 }
-const lastMarketScanState = {};
+const lastMarketScanState = {}
 
-  async function runPacedMarketScan({
+async function runPacedMarketScan({
   targetCount = MARKET_SCAN_TARGET_COUNT,
   paceMs = MARKET_SCAN_PAIR_DELAY_MS,
   chatIds = null,
@@ -5161,11 +5161,11 @@ const lastMarketScanState = {};
   if (isMarketScannerRunning) return;
   if (!allowWeekend && !isWeekdayInWat()) return;
 
-    isMarketScannerRunning = true;
+  isMarketScannerRunning = true;
   let matchedCount = 0;
   const sentPairs = [];
   const scanItems = [];
-    
+
   console.log("[SCAN] Started:", triggerLabel, { targetCount, paceMs, allowWeekend });
 
   try {
@@ -5188,7 +5188,7 @@ const lastMarketScanState = {};
       console.log("[SCAN] Checking pair:", symbol, { matchedCount, targetCount });
 
       try {
-      const rawW1 = await getMarketCandles(symbol, "1week", 100);
+        const rawW1 = await getMarketCandles(symbol, "1week", 100);
         await new Promise(resolve => setTimeout(resolve, 8500));
         const rawD1 = await getMarketCandles(symbol, "1day", 150);
 
@@ -5198,7 +5198,6 @@ const lastMarketScanState = {};
           d1Candles
         );
         const w1Candles = prepareStorylineCandles(mergedW1, { excludeWeekends: false });
-        const recentW1Candles = w1Candles.slice(-16);
 
         if (d1Candles.length >= 5) {
           const d1Structure = detectDailyStructure(d1Candles);
@@ -5238,105 +5237,108 @@ const lastMarketScanState = {};
                 matchedCount += 1;
 
                 const emoji = w1Setup.bias === "BULLISH" ? "🟢" : "🔴";
-const d1BreakDir = latestBreak.bias || w1Setup.bias || "";
-const d1ScanLabel = `${d1BreakDir ? `${d1BreakDir} ` : ""}${latestBreak.type}`;
-const wBias = w1Setup?.bias || "NEUTRAL";
-const dBias = d1BreakDir === "BULLISH" || d1BreakDir === "BEARISH"
-  ? d1BreakDir
-  : (d1Structure?.direction === "BULLISH" || d1Structure?.direction === "BEARISH"
-    ? d1Structure.direction
-    : "NEUTRAL");
-const h4Bias = dBias;
+                const d1BreakDir = latestBreak.bias || w1Setup.bias || "";
+                const d1ScanLabel = `${d1BreakDir ? `${d1BreakDir} ` : ""}${latestBreak.type}`;
+                const wBias = w1Setup?.bias || "NEUTRAL";
+                const dBias = d1BreakDir === "BULLISH" || d1BreakDir === "BEARISH"
+                  ? d1BreakDir
+                  : (d1Structure?.direction === "BULLISH" || d1Structure?.direction === "BEARISH"
+                    ? d1Structure.direction
+                    : "NEUTRAL");
+                const h4Bias = dBias;
 
-scanItems.push({
-  symbol,
-  wBias,
-  dBias,
-  h4Bias,
-  isConsolidation: false,
-  boxRange: "",
-  justRealigned: false,
-  closePrice: latestBreak?.close ?? null,
-  closeTimeLabel: typeof formatWatTimestamp === "function" ? formatWatTimestamp() : ""
-});
-        sentPairs.push(`${matchedCount}. ${emoji} <b>${symbol}</b> - ${w1Setup?.reason || wBias}`);
-             for (const recipientChatId of newChatsForSetup) {
-          const parsedCid = parseChatId(recipientChatId);
-          if (!parsedCid) continue;
+                scanItems.push({
+                  symbol,
+                  wBias,
+                  dBias,
+                  h4Bias,
+                  isConsolidation: false,
+                  boxRange: "",
+                  justRealigned: false,
+                  closePrice: latestBreak?.close ?? null,
+                  closeTimeLabel: typeof formatWatTimestamp === "function" ? formatWatTimestamp() : ""
+                });
+                sentPairs.push(`${matchedCount}. ${emoji} <b>${symbol}</b> - ${w1Setup?.reason || wBias}`);
 
-          try {
-            const existingRows = await databaseRequest(
-              `watchlist?chat_id=eq.${parsedCid}&symbol=eq.${encodeURIComponent(symbol)}&select=symbol,is_active`
-            );
+                for (const recipientChatId of newChatsForSetup) {
+                  const parsedCid = parseChatId(recipientChatId);
+                  if (!parsedCid) continue;
 
-            if (!Array.isArray(existingRows) || existingRows.length === 0) {
-              await databaseRequest("watchlist", "POST", {
-                chat_id: parsedCid,
-                symbol,
-                is_active: true
-              });
-            } else if (!existingRows[0].is_active) {
-              await databaseRequest(
-                `watchlist?chat_id=eq.${parsedCid}&symbol=eq.${encodeURIComponent(symbol)}`,
-                "PATCH",
-                { is_active: true }
-              );
+                  try {
+                    const existingRows = await databaseRequest(
+                      `watchlist?chat_id=eq.${parsedCid}&symbol=eq.${encodeURIComponent(symbol)}&select=symbol,is_active`
+                    );
+
+                    if (!Array.isArray(existingRows) || existingRows.length === 0) {
+                      await databaseRequest("watchlist", "POST", {
+                        chat_id: parsedCid,
+                        symbol,
+                        is_active: true
+                      });
+                    } else if (!existingRows[0].is_active) {
+                      await databaseRequest(
+                        `watchlist?chat_id=eq.${parsedCid}&symbol=eq.${encodeURIComponent(symbol)}`,
+                        "PATCH",
+                        { is_active: true }
+                      );
+                    }
+                  } catch (wlErr) {
+                    console.warn("[SCAN] Watchlist sync skipped for pair:", symbol, wlErr && wlErr.message);
+                  }
+
+                  const pairNotificationMsg =
+                    `<b>${emoji} ${escapeHtml(symbol)} — ${escapeHtml(wBias)} SETUP</b>\n` +
+                    `• <b>W1:</b> ${escapeHtml(w1Setup?.reason || wBias)}\n` +
+                    `• <b>D1 Break:</b> ${escapeHtml(d1ScanLabel)}\n` +
+                    (latestBreak?.close !== undefined && latestBreak?.close !== null
+                      ? `• <b>Break Close:</b> <code>${escapeHtml(String(latestBreak.close))}</code>\n`
+                      : "") +
+                    `<i>Added to watchlist — bias & structure context only.</i>`;
+
+                  if (!listOnly) {
+                    await sendMessage(
+                      recipientChatId,
+                      pairNotificationMsg,
+                      typeof buildStorylineInlineKeyboard === "function"
+                        ? buildStorylineInlineKeyboard(symbol)
+                        : undefined
+                    );
+                    await new Promise(resolve => setTimeout(resolve, 250));
+                  }
+                }
+              }
             }
-          } catch (wlErr) {
-            console.warn("[SCAN] Watchlist sync skipped for pair:", symbol, wlErr && wlErr.message);
-          }
-
-          const pairNotificationMsg =
-            `<b>${emoji} ${escapeHtml(symbol)} — ${escapeHtml(wBias)} SETUP</b>\n` +
-            `• <b>W1:</b> ${escapeHtml(w1Setup?.reason || wBias)}\n` +
-            `• <b>D1 Break:</b> ${escapeHtml(d1ScanLabel)}\n` +
-            (latestBreak?.close !== undefined && latestBreak?.close !== null
-              ? `• <b>Break Close:</b> <code>${escapeHtml(String(latestBreak.close))}</code>\n`
-              : "") +
-            `<i>Added to watchlist — bias & structure context only.</i>`;
-
-                    if (!listOnly) {
-            await sendMessage(
-              recipientChatId,
-              pairNotificationMsg,
-              typeof buildStorylineInlineKeyboard === "function"
-                ? buildStorylineInlineKeyboard(symbol)
-                : undefined
-            );
-                        await new Promise(resolve => setTimeout(resolve, 250));
           }
         }
+      } catch (err) {
+        console.warn("[SCAN] Error on pair:", symbol, err && err.message);
       }
-    } catch (err) {
-      console.warn("[SCAN] Error on pair:", symbol, err && err.message);
-          }
-          
-      
+
       if (matchedCount < targetCount && i < scanList.length - 1) {
         await new Promise(resolve => setTimeout(resolve, paceMs));
       }
     }
-    
-    const headerLabel = typeof formatWatTimestamp === "function"
-  ? `H4 close ${formatWatTimestamp()}`
-  : `${triggerLabel || "H4 close"}`.trim();
-    const compiledReport = buildConsolidatedScanReport(scanItems, lastMarketScanState, headerLabel);
-const reportChunks = splitTelegramReport(compiledReport);
 
-for (const chatId of recipients) {
-  for (let c = 0; c < reportChunks.length; c++) {
-    await sendMessage(chatId, reportChunks[c]);
-    if (c < reportChunks.length - 1) {
-      await new Promise((resolve) => setTimeout(resolve, 400));
+    const headerLabel = typeof formatWatTimestamp === "function"
+      ? `H4 close ${formatWatTimestamp()}`
+      : `${triggerLabel || "H4 close"}`.trim();
+    const compiledReport = buildConsolidatedScanReport(scanItems, lastMarketScanState, headerLabel);
+    const reportChunks = splitTelegramReport(compiledReport);
+
+    for (const chatId of recipients) {
+      for (let c = 0; c < reportChunks.length; c++) {
+        await sendMessage(chatId, reportChunks[c]);
+        if (c < reportChunks.length - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 400));
+        }
+      }
     }
-  }
-}
   } finally {
     isMarketScannerRunning = false;
     console.log("[SCAN] Finished:", { matchedCount, sentPairs });
   }
-  }
-
+   }
+          
   const dailySummaryStateByPair = new Map();
 const deliveredH4Confirmations = new Set();
 
