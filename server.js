@@ -4556,7 +4556,47 @@ function shouldDeliverSetupForSettings(setup, cascadeLabel, context = {}, settin
   const sideLabel = isBullish ? "BUY" : "SELL";
   const badge = isBullish ? "🟢" : "🔴";
   const arrowCascade = String(cascadeLabel || "D1>H4").replace(/\s*>\s*/g, "→");
+function parseSetupTimestampMs(value) {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  const raw = String(value).trim();
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(raw)
+    ? `${raw}T00:00:00Z`
+    : /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(raw)
+      ? `${raw.replace(" ", "T")}Z`
+      : raw;
+  const ms = Date.parse(normalized);
+  return Number.isNaN(ms) ? null : ms;
+}
 
+function isSetupFresh(setup, maxAgeDays = 90) {
+  const maxAgeMs = maxAgeDays * 24 * 60 * 60 * 1000;
+  const nowMs = Date.now();
+
+  const contactMs = parseSetupTimestampMs(setup?.htf_contact_date);
+  const formedMs = parseSetupTimestampMs(setup?.htf_level_formed);
+  const eboMs = parseSetupTimestampMs(setup?.ebo?.date);
+
+  if (contactMs !== null && nowMs - contactMs > maxAgeMs) return false;
+  if (contactMs === null && formedMs !== null && nowMs - formedMs > maxAgeMs) return false;
+  if (eboMs !== null && nowMs - eboMs > maxAgeMs) return false;
+
+  return true;
+}
+
+function selectDominantFreshSetups(setups = [], maxAgeDays = 90) {
+  const fresh = setups.filter(s => s && s.ebo && isSetupFresh(s, maxAgeDays));
+  if (fresh.length <= 1) return fresh;
+
+  fresh.sort((a, b) => {
+    const aMs = parseSetupTimestampMs(a?.ebo?.date) ?? parseSetupTimestampMs(a?.htf_contact_date) ?? 0;
+    const bMs = parseSetupTimestampMs(b?.ebo?.date) ?? parseSetupTimestampMs(b?.htf_contact_date) ?? 0;
+    return bMs - aMs;
+  });
+
+  return [fresh[0]];
+}
+    
   const isInternal =
     String(setup?.ebo?.type || "").includes("INT") ||
     String(setup?.breakout_kind || "").toUpperCase().includes("INTERNAL");
@@ -4840,8 +4880,29 @@ const activeTapTs =
       const data = marketCache.get(symbol);
       if (!data) continue;
 
-      const w1D1Confirmed = (data.w1ToD1?.all_setups || []).filter(s => s.ebo);
+            const w1D1Confirmed = selectDominantFreshSetups(data.w1ToD1?.all_setups || [], 90);
       for (const setup of w1D1Confirmed) {
+        const nextDayRulePassed = evaluateNextDayRule(
+          { datetime: setup.htf_contact_date },
+          setup.ebo ? { datetime: setup.ebo.date } : null
+        );
+        const erlTaken = detectErlTakenBeforeBreakClose(
+          data.d1Candles || [],
+          setup.ebo?.type?.startsWith("BULLISH") ? "BULLISH" : "BEARISH",
+          setup.ebo ? { datetime: setup.ebo.date, close: setup.ebo.close } : null
+        );
+        const alertContext = {
+          w1Bias: data.w1Bias,
+          d1Bias: data.d1Bias,
+          nextDayRule: data.nextDayRule,
+          nextDayRulePassed,
+          erlTaken
+        };
+
+        if (!shouldDeliverSetupForSettings(setup, "W1 > D1", alertContext, userSettings)) {
+          continue;
+        }
+
         const shouldAlert = await recordStorylineEvent(
           chatId,
           symbol,
@@ -4849,32 +4910,16 @@ const activeTapTs =
           setup.ebo,
           { suppressAlert: isInitialSeedRun }
         );
-        
-     if (shouldAlert) {
-      const nextDayRulePassed = evaluateNextDayRule(
-        { datetime: setup.htf_contact_date },
-        setup.ebo ? { datetime: setup.ebo.date } : null
-      );
-      const erlTaken = detectErlTakenBeforeBreakClose(
-        data.d1Candles || [],
-        setup.ebo?.type?.startsWith("BULLISH") ? "BULLISH" : "BEARISH",
-        setup.ebo ? { datetime: setup.ebo.date, close: setup.ebo.close } : null
-      );
 
-      await sendMessage(
-        chatId,
-        buildCascadeAlertMessage(symbol, "W1 > D1", setup, {
-          w1Bias: data.w1Bias,
-          d1Bias: data.d1Bias,
-          nextDayRule: data.nextDayRule,
-          nextDayRulePassed,
-          erlTaken
-        }),
-        buildStorylineInlineKeyboard(symbol)
-      );
-     }
+        if (shouldAlert) {
+          await sendMessage(
+            chatId,
+            buildCascadeAlertMessage(symbol, "W1 > D1", setup, alertContext),
+            buildStorylineInlineKeyboard(symbol)
+          );
         }
-
+      }
+      
                    const d1H4Confirmed = (data.d1ToH4?.all_setups || []).filter(s => s.ebo);
    for (const setup of d1H4Confirmed) {
      const shouldAlert = await recordStorylineEvent(
