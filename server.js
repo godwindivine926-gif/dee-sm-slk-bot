@@ -4550,24 +4550,24 @@ function shouldDeliverSetupForSettings(setup, cascadeLabel, context = {}, settin
     ? `${String(setup.htf_level_type).toLowerCase()} KL`
     : "KL";
 
-  const rejectedLine =
+    const rejectedLine =
     klPrice !== null && klPrice !== undefined
-      ? `Rejected at ${klTypeText} @ <b>${formatPrice(klPrice)}</b>`
+      ? `Rejected at ${klTypeText} [${firstTf}] @ <b>${formatPrice(klPrice)}</b>`
       : null;
 
   const rejectedOnLine = setup?.htf_contact_date
-    ? `Rejected on: <b>${formatBreakDate12h(setup.htf_contact_date)}</b>`
+    ? `Rejected on [${firstTf}]: <b>${formatBreakDate12h(setup.htf_contact_date)}</b>`
     : null;
 
   const keyLevelLine = setup?.htf_level_formed
-    ? `Key level: formed <b>${formatBreakDate12h(setup.htf_level_formed)}</b>${setup?.is_fresh_kl ? " (fresh)" : ""}`
+    ? `Key level [${firstTf}]: formed <b>${formatBreakDate12h(setup.htf_level_formed)}</b>${setup?.is_fresh_kl ? " (fresh)" : ""}`
     : null;
 
   const boLine =
     setup?.ebo
-      ? `${boLabel} confirmed: <b>${boLabel} @ ${formatPrice(boPrice)}</b> (${secondTf} open: <b>${formatBreakDate12h(setup.ebo.date)}</b>)`
+      ? `${boLabel} [${secondTf}] confirmed: <b>${boLabel} @ ${formatPrice(boPrice)}</b> (${secondTf} open: <b>${formatBreakDate12h(setup.ebo.date)}</b>)`
       : null;
-
+    
   const trendLine =
     context.d1Bias && context.d1Bias !== "NEUTRAL"
       ? `Trend (${firstTf}): <b>${
