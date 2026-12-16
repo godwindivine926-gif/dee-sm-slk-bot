@@ -452,29 +452,53 @@ function getWatParts(referenceDate = new Date()) {
   const base = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
   if (Number.isNaN(base.getTime())) return null;
 
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Africa/Lagos",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false
-  }).formatToParts(base);
+  const WAT_PARTS_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Africa/Lagos",
+  weekday: "short",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23"
+});
 
-  const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
+function getWatParts(referenceDate = new Date()) {
+  const dateObj = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  if (Number.isNaN(dateObj.getTime())) return null;
+
+  const map = {};
+  for (const part of WAT_PARTS_FORMATTER.formatToParts(dateObj)) {
+    if (part.type !== "literal") {
+      map[part.type] = part.value;
+    }
+  }
+
+  const hours24 = Number(map.hour);
+  const minutes = Number(map.minute);
+  if (!map.year || !map.month || !map.day || Number.isNaN(hours24) || Number.isNaN(minutes)) {
+    return null;
+  }
+
   return {
+    weekday: map.weekday,
     year: map.year,
     month: map.month,
     day: map.day,
-    weekday: map.weekday, // "Sun", "Mon", ...
-    hours24: Number(map.hour === "24" ? 0 : map.hour),
-    minutes: map.minute
+    hours24,
+    minutes: String(minutes).padStart(2, "0")
   };
 }
 
+function formatWatTimestamp(referenceDate = new Date()) {
+  const wat = getWatParts(referenceDate);
+  if (!wat) return String(referenceDate || "");
+
+  const period = wat.hours24 >= 12 ? "PM" : "AM";
+  const hours12 = String(wat.hours24 % 12 || 12).padStart(2, "0");
+  return `${wat.year}-${wat.month}-${wat.day} ${hours12}:${wat.minutes} ${period} WAT`;
+}
+  
 async function sendMessage(chatId, text, replyMarkup = null) {
   if (!BOT_TOKEN) {
     console.error("Telegram error: BOT_TOKEN is missing.");
