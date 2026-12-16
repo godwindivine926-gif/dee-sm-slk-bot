@@ -448,11 +448,7 @@ function getWatNow(referenceDate = new Date()) {
   return new Date(base.getTime() + WAT_OFFSET_MS);
 }
 
-function getWatParts(referenceDate = new Date()) {
-  const base = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
-  if (Number.isNaN(base.getTime())) return null;
-
-  const WAT_PARTS_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+const WAT_PARTS_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Africa/Lagos",
   weekday: "short",
   year: "numeric",
@@ -498,7 +494,7 @@ function formatWatTimestamp(referenceDate = new Date()) {
   const hours12 = String(wat.hours24 % 12 || 12).padStart(2, "0");
   return `${wat.year}-${wat.month}-${wat.day} ${hours12}:${wat.minutes} ${period} WAT`;
 }
-  
+
 async function sendMessage(chatId, text, replyMarkup = null) {
   if (!BOT_TOKEN) {
     console.error("Telegram error: BOT_TOKEN is missing.");
