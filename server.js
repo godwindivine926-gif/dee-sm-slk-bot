@@ -3346,7 +3346,7 @@ function resetDailyAlignedState() {
 async function runScheduledBotJobs(targetChatId) {
   const { dayOfWeek, hour, dateKey } = getWatParts();
 
-   // 1. Sunday 3:00 PM - 4:00 PM WAT (15:00 - 15:59 WAT): Weekly universal market breakout/structure scan
+     // 1. Sunday 3:00 PM - 4:00 PM WAT (15:00 - 15:59 WAT): Weekly universal market breakout/structure scan
   if (dayOfWeek === 0 && hour === 15) {
     const weeklyKey = `weekly-${dateKey}`;
     if (lastWeeklyRunKey !== weeklyKey) {
@@ -3368,9 +3368,9 @@ async function runScheduledBotJobs(targetChatId) {
     }
   }
 
-  // 2. Daily at 5:00 AM WAT (05:00 - 05:59 WAT): Daily universal market scan + alignment + reset
-  if (hour === 5) {
-    const dailyKey = `daily-5am-${dateKey}`;
+  // 2. Daily at 6:00 AM WAT (06:00 - 06:59 WAT): Daily universal market scan + alignment + reset
+  if (hour === 6) {
+    const dailyKey = `daily-6am-${dateKey}`;
     if (lastDailyFiveAmRunKey !== dailyKey) {
       lastDailyFiveAmRunKey = dailyKey;
       try {
@@ -3379,13 +3379,13 @@ async function runScheduledBotJobs(targetChatId) {
             targetCount: MARKET_SCAN_TARGET_COUNT,
             paceMs: MARKET_SCAN_PAIR_DELAY_MS,
             chatIds: targetChatId ? [targetChatId] : null,
-            triggerLabel: "DAILY 5AM MARKET SCAN",
+            triggerLabel: "DAILY 6AM MARKET SCAN",
             allowWeekend: false
           });
         }
-        console.log(`Ran daily 5 AM universal market scan & alignment for ${dateKey} (WAT)`);
+        console.log(`Ran daily 6 AM universal market scan & alignment for ${dateKey} (WAT)`);
       } catch (err) {
-        console.error("Daily 5 AM job error:", err?.message || err);
+        console.error("Daily 6 AM job error:", err?.message || err);
       } finally {
         resetDailyAlignedState();
       }
