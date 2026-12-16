@@ -3368,9 +3368,9 @@ async function runScheduledBotJobs(targetChatId) {
     }
   }
 
-  // Daily 9:10 AM WAT scan trigger (compiled list only to all active recipients)
-  if (hour === 9 && minute >= 10) {
-    const dailyKey = `daily-910am-${dateKey}`;
+    // Daily 11:00 AM WAT scan trigger (compiled list only to all active recipients)
+  if (hour === 11 && minute >= 0) {
+    const dailyKey = `daily-1100am-${dateKey}`;
     if (lastDailyFiveAmRunKey !== dailyKey) {
       lastDailyFiveAmRunKey = dailyKey;
       try {
@@ -3379,20 +3379,19 @@ async function runScheduledBotJobs(targetChatId) {
             targetCount: MARKET_SCAN_TARGET_COUNT,
             paceMs: MARKET_SCAN_PAIR_DELAY_MS,
             chatIds: null,
-            triggerLabel: "DAILY 910AM MARKET SCAN",
+            triggerLabel: "DAILY 1100AM MARKET SCAN",
             allowWeekend: false,
             listOnly: true
           });
         }
-        console.log(`Ran daily 9:10 AM WAT compiled market scan for ${dateKey}`);
+        console.log(`Ran daily 11:00 AM WAT compiled market scan for ${dateKey}`);
       } catch (err) {
-        console.error("Daily 9:10 AM job error:", err?.message || err);
+        console.error("Daily 11:00 AM job error:", err?.message || err);
       } finally {
         resetDailyAlignedState();
       }
     }
   }
-}
   
 async function handleNaturalConversation(chatId, rawText) {
   const text = String(rawText || "").trim();
@@ -3661,7 +3660,12 @@ app.post("/webhook", async (req, res) => {
         const callbackQuery = req.body?.callback_query;
     if (callbackQuery && callbackQuery.data) {
       chatId = parseChatId(callbackQuery.message.chat.id);
-
+      
+          const callbackQuery = req.body?.callback_query;
+    if (callbackQuery && callbackQuery.data) {
+      chatId = parseChatId(callbackQuery.message.chat.id);
+      rememberChatId(chatId);
+    
       if (String(callbackQuery.data).startsWith("cfg:")) {
         const [, toggleKey] = String(callbackQuery.data).split(":");
         const current = await getAlertSettings(chatId);
@@ -3786,6 +3790,12 @@ app.post("/webhook", async (req, res) => {
     if (!message || !message.text) return;
 
     chatId = parseChatId(message.chat.id);
+          const message = req.body?.message;
+    if (!message || !message.text) return;
+
+    chatId = parseChatId(message.chat.id);
+    rememberChatId(chatId);
+      
     const parts = message.text.trim().split(/\s+/);
 
     let command = parts[0].split("@")[0].toLowerCase();
@@ -4401,6 +4411,15 @@ function getCurrentH4CloseSlot(now = new Date()) {
   const d = String(now.getUTCDate()).padStart(2, "0");
   const h = String(hour).padStart(2, "0");
   return `${y}-${m}-${d}T${h}:00Z`;
+}
+
+const knownChatIds = new Set();
+
+function rememberChatId(chatId) {
+  try {
+    const parsed = parseChatId(chatId);
+    if (parsed) knownChatIds.add(parsed);
+  } catch (_) {}
 }
 
 const sentAlertKeys = new Set();
@@ -5139,15 +5158,39 @@ function isBreakInsideLastWeekCandle(latestBreak, lastWeek, d1Candles) {
                  }
 
 async function getActiveTargetChatIds() {
-  try {
-    const rows = await databaseRequest("watchlist?is_active=eq.true&select=chat_id");
-    if (!Array.isArray(rows)) return [];
-    return [...new Set(rows.map(r => parseChatId(r.chat_id)).filter(Boolean))];
-  } catch (err) {
-    console.warn("Could not load target chat IDs for market scan:", err.message);
-    return [];
+  const ids = new Set(knownChatIds);
+
+  if (typeof getAllBroadcastChatIds === "function") {
+    try {
+      const dbIds = await getAllBroadcastChatIds();
+      for (const id of dbIds) {
+        const parsed = Number(id);
+        if (Number.isSafeInteger(parsed) && parsed !== 0) {
+          ids.add(parsed);
+        }
+      }
+    } catch (_) {}
   }
+
+  if (ids.size === 0) {
+    try {
+      const rows = await databaseRequest("watchlist?select=chat_id");
+      if (Array.isArray(rows)) {
+        for (const r of rows) {
+          const parsed = Number(r.chat_id);
+          if (Number.isSafeInteger(parsed) && parsed !== 0) {
+            ids.add(parsed);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("Could not load target chat IDs for market scan:", err.message);
+    }
+  }
+
+  return [...ids];
 }
+
 const lastMarketScanState = {}
 
 async function runPacedMarketScan({
@@ -5632,14 +5675,18 @@ function evaluateH4BreakoutConfirmation(h4Candles, dailySummarySetup) {
     const parsedChat = parseChatId(row.chat_id);
     if (parsedChat) entry.chatIds.add(parsedChat);
   }
+      const defaultRecipients =
+    Array.isArray(chatIds) && chatIds.length > 0
+      ? chatIds
+      : await getActiveTargetChatIds();
 
   for (const [symbol, item] of groupedBySymbol.entries()) {
-    const recipients =
+        const recipients =
       Array.isArray(chatIds) && chatIds.length > 0
         ? chatIds
-        : [...item.chatIds];
+        : defaultRecipients;
     if (!recipients.length) continue;
-
+    
     try {
       const rawD1 = await getMarketCandles(symbol, "1day", 150);
       const d1Candles = filterCompletedDailyCandles(rawD1).candles;
