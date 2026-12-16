@@ -4916,44 +4916,46 @@ const activeTapTs =
         }
       }
       
-                   const d1H4Confirmed = (data.d1ToH4?.all_setups || []).filter(s => s.ebo);
-   for (const setup of d1H4Confirmed) {
-     const shouldAlert = await recordStorylineEvent(
-       chatId,
-       symbol,
-       "D1 > H4",
-       setup.ebo,
-       { suppressAlert: isInitialSeedRun }
-     );
+            const d1H4Confirmed = selectDominantFreshSetups(data.d1ToH4?.all_setups || [], 90);
+      for (const setup of d1H4Confirmed) {
+        const userSettings = await getAlertSettings(chatId);
+        const nextDayRulePassed = evaluateNextDayRule(
+          { datetime: setup.htf_contact_date },
+          setup.ebo ? { datetime: setup.ebo.date } : null
+        );
+        const erlTaken = detectErlTakenBeforeBreakClose(
+          data.h4Candles || [],
+          setup.ebo?.type?.startsWith("BULLISH") ? "BULLISH" : "BEARISH",
+          setup.ebo ? { datetime: setup.ebo.date, close: setup.ebo.close } : null
+        );
+        const alertContext = {
+          w1Bias: data.w1Bias,
+          d1Bias: data.d1Bias,
+          nextDayRule: data.nextDayRule,
+          nextDayRulePassed,
+          erlTaken
+        };
 
-     if (shouldAlert) {
-       const userSettings = await getAlertSettings(chatId);
-       const nextDayRulePassed = evaluateNextDayRule(
-         { datetime: setup.htf_contact_date },
-         setup.ebo ? { datetime: setup.ebo.date } : null
-       );
-       const erlTaken = detectErlTakenBeforeBreakClose(
-         data.h4Candles || [],
-         setup.ebo?.type?.startsWith("BULLISH") ? "BULLISH" : "BEARISH",
-         setup.ebo ? { datetime: setup.ebo.date, close: setup.ebo.close } : null
-       );
-       const alertContext = {
-         w1Bias: data.w1Bias,
-         d1Bias: data.d1Bias,
-         nextDayRule: data.nextDayRule,
-         nextDayRulePassed,
-         erlTaken
-       };
+        if (!shouldDeliverSetupForSettings(setup, "D1 > H4", alertContext, userSettings)) {
+          continue;
+        }
 
-       if (shouldDeliverSetupForSettings(setup, "D1 > H4", alertContext, userSettings)) {
-         await sendMessage(
-           chatId,
-           buildCascadeAlertMessage(symbol, "D1 > H4", setup, alertContext),
-           buildStorylineInlineKeyboard(symbol)
-         );
-       }
-     }
-   }
+        const shouldAlert = await recordStorylineEvent(
+          chatId,
+          symbol,
+          "D1 > H4",
+          setup.ebo,
+          { suppressAlert: isInitialSeedRun }
+        );
+
+        if (shouldAlert) {
+          await sendMessage(
+            chatId,
+            buildCascadeAlertMessage(symbol, "D1 > H4", setup, alertContext),
+            buildStorylineInlineKeyboard(symbol)
+          );
+        }
+      }
       
       if (data.liveTapH4Break && data.d1Break && data.activeTap && data.activeBias) {
         const liveKey = `${chatId}:${symbol}:LIVE_D1_TAP_H4_BO:${data.d1Break.datetime}:${data.activeTap.datetime}:${data.liveTapH4Break.datetime}`;
