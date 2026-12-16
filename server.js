@@ -3344,10 +3344,14 @@ function resetDailyAlignedState() {
 }
 
 async function runScheduledBotJobs(targetChatId) {
-    const { dayOfWeek, hour, minute, dateKey } = getWatParts();
+  const wat = getWatParts();
+  if (!wat) return;
 
-     // 1. Sunday 3:00 PM - 4:00 PM WAT (15:00 - 15:59 WAT): Weekly universal market breakout/structure scan
-  if (dayOfWeek === 0 && hour === 15) {
+  const { weekday, year, month, day, hours24, minutes } = wat;
+  const dateKey = `${year}-${month}-${day}`;
+
+  // 1. Sunday 3:00 PM - 4:00 PM WAT (15:00 - 15:59 WAT): Weekly universal market breakout/structure scan
+  if (weekday === "Sun" && hours24 === 15) {
     const weeklyKey = `weekly-${dateKey}`;
     if (lastWeeklyRunKey !== weeklyKey) {
       lastWeeklyRunKey = weeklyKey;
@@ -3368,8 +3372,8 @@ async function runScheduledBotJobs(targetChatId) {
     }
   }
 
-    // Daily 11:00 AM WAT scan trigger (compiled list only to all active recipients)
-  if (hour === 11 && minute >= 0) {
+  // 2. Daily 11:00 AM WAT scan trigger (compiled list only to all active recipients)
+  if (hours24 === 11 && Number(minutes) >= 0) {
     const dailyKey = `daily-1100am-${dateKey}`;
     if (lastDailyFiveAmRunKey !== dailyKey) {
       lastDailyFiveAmRunKey = dailyKey;
@@ -3392,7 +3396,8 @@ async function runScheduledBotJobs(targetChatId) {
       }
     }
   }
-  
+}
+
 async function handleNaturalConversation(chatId, rawText) {
   const text = String(rawText || "").trim();
   const lower = text.toLowerCase();
@@ -3880,7 +3885,7 @@ let argument = parts[1];
         }
     
       if (command === "/scan") {
-    const scanActor = typeof msg !== "undefined" ? msg : { chat: { id: chatId } };
+    const scanActor = message;
     if (!isAdminUser(scanActor)) {
       await sendMessage(chatId, "Manual full scans are restricted to admin only.");
       return;
@@ -3917,8 +3922,8 @@ let argument = parts[1];
         if (command === "/bias" || command === "/bais") {
   if (argument) {
     const symbol = normalizeSymbol(argument);
-    const actorId = typeof msg !== "undefined" ? (msg?.from?.id ?? chatId) : chatId;
-
+    const actorId = message?.from?.id ?? chatId;
+    
     let report = getCachedBiasReport(symbol);
     if (!report) {
       const quota = checkNonAdminLiveBiasQuota(actorId);
@@ -4093,8 +4098,8 @@ if (!activePairs || activePairs.length === 0) {
     
 if (command === "/check") {
   const symbol = normalizeSymbol(argument || "GBPUSD");
-  const actorId = typeof msg !== "undefined" ? (msg?.from?.id ?? chatId) : chatId;
-
+  const actorId = message?.from?.id ?? chatId;
+  
   let report = getCachedBiasReport(symbol);
   let fromCache = Boolean(report);
   if (!report) {
