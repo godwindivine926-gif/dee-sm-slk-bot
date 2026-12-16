@@ -4555,12 +4555,6 @@ function shouldDeliverSetupForSettings(setup, cascadeLabel, context = {}, settin
 
   return true;
       }
-
-  function buildCascadeAlertMessage(symbol, cascadeLabel, setup, context = {}) {
-  const isBullish = String(setup?.ebo?.type || "").startsWith("BULLISH");
-  const sideLabel = isBullish ? "BUY" : "SELL";
-  const badge = isBullish ? "🟢" : "🔴";
-  const arrowCascade = String(cascadeLabel || "D1>H4").replace(/\s*>\s*/g, "→");
 function parseSetupTimestampMs(value) {
   if (value === null || value === undefined || value === "") return null;
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
@@ -4601,7 +4595,13 @@ function selectDominantFreshSetups(setups = [], maxAgeDays = 90) {
 
   return [fresh[0]];
 }
-    
+
+  function buildCascadeAlertMessage(symbol, cascadeLabel, setup, context = {}) {
+  const isBullish = String(setup?.ebo?.type || "").startsWith("BULLISH");
+  const sideLabel = isBullish ? "BUY" : "SELL";
+  const badge = isBullish ? "🟢" : "🔴";
+  const arrowCascade = String(cascadeLabel || "D1>H4").replace(/\s*>\s*/g, "→");
+
   const isInternal =
     String(setup?.ebo?.type || "").includes("INT") ||
     String(setup?.breakout_kind || "").toUpperCase().includes("INTERNAL");
