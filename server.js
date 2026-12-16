@@ -3344,7 +3344,7 @@ function resetDailyAlignedState() {
 }
 
 async function runScheduledBotJobs(targetChatId) {
-  const { dayOfWeek, hour, dateKey } = getWatParts();
+    const { dayOfWeek, hour, minute, dateKey } = getWatParts();
 
      // 1. Sunday 3:00 PM - 4:00 PM WAT (15:00 - 15:59 WAT): Weekly universal market breakout/structure scan
   if (dayOfWeek === 0 && hour === 15) {
@@ -3368,9 +3368,9 @@ async function runScheduledBotJobs(targetChatId) {
     }
   }
 
-  // 2. Daily at 6:00 AM WAT (06:00 - 06:59 WAT): Daily universal market scan + alignment + reset
-  if (hour === 6) {
-    const dailyKey = `daily-6am-${dateKey}`;
+  // TEMP TEST: Daily test trigger at 7:10 AM WAT (restore to hour === 6 and daily-6am-${dateKey} after test)
+  if (hour === 7 && minute >= 10) {
+    const dailyKey = `daily-test-710-${dateKey}`;
     if (lastDailyFiveAmRunKey !== dailyKey) {
       lastDailyFiveAmRunKey = dailyKey;
       try {
@@ -3387,12 +3387,11 @@ async function runScheduledBotJobs(targetChatId) {
       } catch (err) {
         console.error("Daily 6 AM job error:", err?.message || err);
       } finally {
-                resetDailyAlignedState();
+        resetDailyAlignedState();
       }
     }
   }
 }
-
 
 async function handleNaturalConversation(chatId, rawText) {
   const text = String(rawText || "").trim();
