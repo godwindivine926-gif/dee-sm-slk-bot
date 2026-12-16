@@ -3356,17 +3356,6 @@ let lastWeeklyRunKey = "";
 let lastDailyFiveAmRunKey = "";
 let notifiedWatchlistAligned = new Set();
 
-function getWatParts(date = new Date()) {
-  // WAT is UTC+1
-  const wat = new Date(date.getTime() + 60 * 60 * 1000);
-  return {
-    dayOfWeek: wat.getUTCDay(), // 0 = Sunday
-    hour: wat.getUTCHours(),
-    minute: wat.getUTCMinutes(),
-    dateKey: wat.toISOString().slice(0, 10) // YYYY-MM-DD in WAT
-  };
-}
-
 function resetDailyAlignedState() {
   notifiedWatchlistAligned.clear();
 }
