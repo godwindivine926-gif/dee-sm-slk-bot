@@ -3786,18 +3786,14 @@ app.post("/webhook", async (req, res) => {
       }
     }
     
-    const message = req.body?.message;
-    if (!message || !message.text) return;
-
-    chatId = parseChatId(message.chat.id);
-          const message = req.body?.message;
+        const message = req.body?.message;
     if (!message || !message.text) return;
 
     chatId = parseChatId(message.chat.id);
     rememberChatId(chatId);
-      
-    const parts = message.text.trim().split(/\s+/);
 
+    const parts = message.text.trim().split(/\s+/);
+      
     let command = parts[0].split("@")[0].toLowerCase();
 let argument = parts[1];
     
