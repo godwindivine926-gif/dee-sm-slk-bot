@@ -3346,36 +3346,44 @@ function resetDailyAlignedState() {
 async function runScheduledBotJobs(targetChatId) {
   const { dayOfWeek, hour, dateKey } = getWatParts();
 
-  // 1. Sunday 3:00 PM - 4:00 PM WAT (15:00 - 15:59 WAT): Weekly breakout/structure pairs list
+   // 1. Sunday 3:00 PM - 4:00 PM WAT (15:00 - 15:59 WAT): Weekly universal market breakout/structure scan
   if (dayOfWeek === 0 && hour === 15) {
     const weeklyKey = `weekly-${dateKey}`;
     if (lastWeeklyRunKey !== weeklyKey) {
       lastWeeklyRunKey = weeklyKey;
       try {
-        // Replace with your weekly pairs list builder/sender:
-        // const weeklyMsg = await buildWeeklyBreakoutPairsList(targetChatId);
-        // if (weeklyMsg) await sendMessage(targetChatId, weeklyMsg);
-        console.log(`Ran Sunday weekly pairs list for ${dateKey} (WAT)`);
+        if (!isMarketScannerRunning) {
+          await runPacedMarketScan({
+            targetCount: MARKET_SCAN_TARGET_COUNT,
+            paceMs: MARKET_SCAN_PAIR_DELAY_MS,
+            chatIds: targetChatId ? [targetChatId] : null,
+            triggerLabel: "WEEKLY MARKET SCAN",
+            allowWeekend: true
+          });
+        }
+        console.log(`Ran Sunday weekly universal market scan for ${dateKey} (WAT)`);
       } catch (err) {
         console.error("Weekly Sunday job error:", err?.message || err);
       }
     }
   }
 
-  // 2. Daily at 5:00 AM WAT (05:00 - 05:59 WAT): H4-close summary + watchlist alignment + reset
+  // 2. Daily at 5:00 AM WAT (05:00 - 05:59 WAT): Daily universal market scan + alignment + reset
   if (hour === 5) {
     const dailyKey = `daily-5am-${dateKey}`;
     if (lastDailyFiveAmRunKey !== dailyKey) {
       lastDailyFiveAmRunKey = dailyKey;
       try {
-        // Replace with your watchlist/pair items + formatAlignmentSummaryMessage:
-        // const items = await getDailyWatchlistSnapshotItems(targetChatId);
-        // const formatted = formatAlignmentSummaryMessage({
-        //   headerTitle: `H4 close 5:00 AM WAT (${dateKey})`,
-        //   items
-        // });
-        // await sendMessage(targetChatId, formatted);
-        console.log(`Ran daily 5 AM summary & watchlist alignment for ${dateKey} (WAT)`);
+        if (!isMarketScannerRunning) {
+          await runPacedMarketScan({
+            targetCount: MARKET_SCAN_TARGET_COUNT,
+            paceMs: MARKET_SCAN_PAIR_DELAY_MS,
+            chatIds: targetChatId ? [targetChatId] : null,
+            triggerLabel: "DAILY 5AM MARKET SCAN",
+            allowWeekend: false
+          });
+        }
+        console.log(`Ran daily 5 AM universal market scan & alignment for ${dateKey} (WAT)`);
       } catch (err) {
         console.error("Daily 5 AM job error:", err?.message || err);
       } finally {
@@ -3383,8 +3391,7 @@ async function runScheduledBotJobs(targetChatId) {
       }
     }
   }
-}
-
+  
 async function handleNaturalConversation(chatId, rawText) {
   const text = String(rawText || "").trim();
   const lower = text.toLowerCase();
