@@ -5307,8 +5307,6 @@ scanItems.push({
         }
       }
     }
-  }
-  
       } catch (err) {
         console.warn("[SCAN] Error on pair:", symbol, err && err.message);
       }
