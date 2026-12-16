@@ -4878,12 +4878,13 @@ const activeTapTs =
       await new Promise(resolve => setTimeout(resolve, 12000));
     }
     
-    for (const row of activeRows) {
+        for (const row of activeRows) {
       const chatId = parseChatId(row.chat_id);
       const symbol = normalizeSymbol(row.symbol);
       const data = marketCache.get(symbol);
       if (!data) continue;
-
+      const userSettings = await getAlertSettings(chatId);
+          
             const w1D1Confirmed = selectDominantFreshSetups(data.w1ToD1?.all_setups || [], 90);
       for (const setup of w1D1Confirmed) {
         const nextDayRulePassed = evaluateNextDayRule(
