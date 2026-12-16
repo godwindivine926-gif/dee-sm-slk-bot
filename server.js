@@ -3387,11 +3387,13 @@ async function runScheduledBotJobs(targetChatId) {
       } catch (err) {
         console.error("Daily 6 AM job error:", err?.message || err);
       } finally {
-        resetDailyAlignedState();
+                resetDailyAlignedState();
       }
     }
   }
-  
+}
+
+
 async function handleNaturalConversation(chatId, rawText) {
   const text = String(rawText || "").trim();
   const lower = text.toLowerCase();
