@@ -486,13 +486,41 @@ function getWatParts(referenceDate = new Date()) {
   };
 }
 
-function formatWatTimestamp(referenceDate = new Date()) {
-  const wat = getWatParts(referenceDate);
-  if (!wat) return String(referenceDate || "");
+function formatWatTimestamp(watInput = null) {
+  const wat = watInput || (typeof getWatParts === "function" ? getWatParts() : null);
+  if (!wat) return "WAT";
 
-  const period = wat.hours24 >= 12 ? "PM" : "AM";
-  const hours12 = String(wat.hours24 % 12 || 12).padStart(2, "0");
-  return `${wat.year}-${wat.month}-${wat.day} ${hours12}:${wat.minutes} ${period} WAT`;
+  const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const dayLabel =
+    typeof wat.weekday === "string"
+      ? wat.weekday
+      : Number.isInteger(wat.dayOfWeek)
+        ? dayNames[wat.dayOfWeek] || ""
+        : "";
+
+  const datePart =
+    wat.dateKey ||
+    (wat.year && wat.month && wat.day ? `${wat.year}-${wat.month}-${wat.day}` : "");
+
+  const rawHour = Number.isFinite(Number(wat.hour))
+    ? Number(wat.hour)
+    : Number.isFinite(Number(wat.hours24))
+      ? Number(wat.hours24)
+      : 0;
+
+  const rawMinute = Number.isFinite(Number(wat.minute))
+    ? Number(wat.minute)
+    : Number.isFinite(Number(wat.minutes))
+      ? Number(wat.minutes)
+      : 0;
+
+  const period = rawHour >= 12 ? "PM" : "AM";
+  const hour12 = rawHour % 12 === 0 ? 12 : rawHour % 12;
+  const minutePadded = String(rawMinute).padStart(2, "0");
+
+  return [dayLabel, datePart, `${hour12}:${minutePadded} ${period} WAT`]
+    .filter(Boolean)
+    .join(" ");
 }
 
 async function sendMessage(chatId, text, replyMarkup = null) {
@@ -4450,16 +4478,6 @@ function isWeekdayInWat(referenceDate = new Date()) {
   const wat = getWatParts(referenceDate);
   if (!wat) return true;
   return wat.weekday !== "Sun" && wat.weekday !== "Sat";
-}
-
-function formatWatTimestamp(referenceDate = new Date()) {
-  const wat = getWatParts(referenceDate);
-  if (!wat) return String(referenceDate || "");
-
-  const period = wat.hours24 >= 12 ? "PM" : "AM";
-  const hours12 = String(wat.hours24 % 12 || 12).padStart(2, "0");
-
-  return `${wat.year}-${wat.month}-${wat.day} ${hours12}:${wat.minutes} ${period} WAT`;
 }
   const DEFAULT_ALERT_SETTINGS = Object.freeze({
   internalBo: false,
