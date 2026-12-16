@@ -3372,9 +3372,9 @@ async function runScheduledBotJobs(targetChatId) {
     }
   }
 
-  // 2. Daily 11:00 AM WAT scan trigger (compiled list only to all active recipients)
-  if (hours24 === 11 && Number(minutes) >= 0) {
-    const dailyKey = `daily-1100am-${dateKey}`;
+    // 2. Daily 6:00 AM WAT scan trigger (compiled list only to all active recipients)
+  if (hours24 === 6 && Number(minutes) >= 0) {
+    const dailyKey = `daily-0600am-${dateKey}`;
     if (lastDailyFiveAmRunKey !== dailyKey) {
       lastDailyFiveAmRunKey = dailyKey;
       try {
@@ -3383,14 +3383,14 @@ async function runScheduledBotJobs(targetChatId) {
             targetCount: MARKET_SCAN_TARGET_COUNT,
             paceMs: MARKET_SCAN_PAIR_DELAY_MS,
             chatIds: null,
-            triggerLabel: "DAILY 1100AM MARKET SCAN",
+            triggerLabel: "DAILY 0600AM MARKET SCAN",
             allowWeekend: false,
             listOnly: true
           });
         }
-        console.log(`Ran daily 11:00 AM WAT compiled market scan for ${dateKey}`);
+        console.log(`Ran daily 6:00 AM WAT compiled market scan for ${dateKey}`);
       } catch (err) {
-        console.error("Daily 11:00 AM job error:", err?.message || err);
+        console.error("Daily 6:00 AM job error:", err?.message || err);
       } finally {
         resetDailyAlignedState();
       }
