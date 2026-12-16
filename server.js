@@ -3657,15 +3657,11 @@ app.post("/webhook", async (req, res) => {
   let chatId = null;
 
   try {
-        const callbackQuery = req.body?.callback_query;
-    if (callbackQuery && callbackQuery.data) {
-      chatId = parseChatId(callbackQuery.message.chat.id);
-      
-          const callbackQuery = req.body?.callback_query;
+            const callbackQuery = req.body?.callback_query;
     if (callbackQuery && callbackQuery.data) {
       chatId = parseChatId(callbackQuery.message.chat.id);
       rememberChatId(chatId);
-    
+      
       if (String(callbackQuery.data).startsWith("cfg:")) {
         const [, toggleKey] = String(callbackQuery.data).split(":");
         const current = await getAlertSettings(chatId);
