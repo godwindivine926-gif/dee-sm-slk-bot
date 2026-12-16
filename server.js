@@ -3350,7 +3350,7 @@ async function runScheduledBotJobs(targetChatId) {
   const { weekday, year, month, day, hours24, minutes } = wat;
   const dateKey = `${year}-${month}-${day}`;
 
-  // 1. Sunday 3:00 PM - 4:00 PM WAT (15:00 - 15:59 WAT): Weekly universal market breakout/structure scan
+  // 1. Sunday 3:00 PM WAT (15:00 - 15:59 WAT): Weekly W1 + D1 market scan
   if (weekday === "Sun" && hours24 === 15) {
     const weeklyKey = `weekly-${dateKey}`;
     if (lastWeeklyRunKey !== weeklyKey) {
@@ -3361,34 +3361,33 @@ async function runScheduledBotJobs(targetChatId) {
             targetCount: MARKET_SCAN_TARGET_COUNT,
             paceMs: MARKET_SCAN_PAIR_DELAY_MS,
             chatIds: targetChatId ? [targetChatId] : null,
-            triggerLabel: "WEEKLY MARKET SCAN",
+            triggerLabel: "SUNDAY W1+D1 MARKET SCAN",
             allowWeekend: true
           });
         }
-        console.log(`Ran Sunday weekly universal market scan for ${dateKey} (WAT)`);
+        console.log(`Ran Sunday W1+D1 market scan for ${dateKey} (WAT)`);
       } catch (err) {
         console.error("Weekly Sunday job error:", err?.message || err);
       }
     }
   }
 
-    // 2. Daily 6:00 AM WAT scan trigger (compiled list only to all active recipients)
+  // 2. Daily 6:00 AM WAT scan trigger: W1 + D1 + H4 aligned list
   if (hours24 === 6 && Number(minutes) >= 0) {
     const dailyKey = `daily-0600am-${dateKey}`;
     if (lastDailyFiveAmRunKey !== dailyKey) {
       lastDailyFiveAmRunKey = dailyKey;
       try {
         if (!isMarketScannerRunning) {
-          await runPacedMarketScan({
+          await runDailyAlignedScan({
             targetCount: MARKET_SCAN_TARGET_COUNT,
             paceMs: MARKET_SCAN_PAIR_DELAY_MS,
             chatIds: null,
-            triggerLabel: "DAILY 0600AM MARKET SCAN",
-            allowWeekend: false,
-            listOnly: true
+            triggerLabel: "DAILY 0600AM ALIGNED SCAN",
+            allowWeekend: false
           });
         }
-        console.log(`Ran daily 6:00 AM WAT compiled market scan for ${dateKey}`);
+        console.log(`Ran daily 6:00 AM WAT aligned scan for ${dateKey}`);
       } catch (err) {
         console.error("Daily 6:00 AM job error:", err?.message || err);
       } finally {
@@ -5190,23 +5189,99 @@ async function getActiveTargetChatIds() {
 
 const lastMarketScanState = {}
 
-async function runPacedMarketScan({
+function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
+  const d1Structure = detectDailyStructure(d1Candles);
+  const w1Setup = evaluateLastWeekCloseSetup(w1Candles, d1Structure?.keyLevels || []);
+  const w1Storyline = w1Candles.length >= 2 ? detectWeeklyStoryline(w1Candles) : null;
+
+  const w1Bias =
+    w1Setup?.bias === "BULLISH" || w1Setup?.bias === "BEARISH"
+      ? w1Setup.bias
+      : w1Storyline?.bias === "BULLISH" || w1Storyline?.bias === "BEARISH"
+        ? w1Storyline.bias
+        : "NEUTRAL";
+
+  const d1Dir =
+    d1Structure?.direction === "BULLISH" || d1Structure?.direction === "BEARISH"
+      ? d1Structure.direction
+      : "NEUTRAL";
+
+  const d1State = evaluateTfStoryline(d1Candles, {
+    bias: w1Bias !== "NEUTRAL" ? w1Bias : d1Dir,
+    keyLevels: d1Structure?.keyLevels || []
+  });
+
+  const d1Break = d1State?.latestBreak || null;
+  const d1BreakBias =
+    d1Break?.bias === "BULLISH" || d1Break?.bias === "BEARISH"
+      ? d1Break.bias
+      : d1Dir !== "NEUTRAL"
+        ? d1Dir
+        : w1Bias;
+
+  const breakTs = d1Break?.datetime ? toTimestampMs(d1Break.datetime, false) : null;
+  const tapCandidate = d1State?.retestTap || null;
+  const tapTs = tapCandidate?.datetime ? toTimestampMs(tapCandidate.datetime, false) : null;
+  const hasD1TapAfterBreak =
+    Boolean(d1Break) &&
+    Boolean(tapCandidate) &&
+    (!Number.isFinite(breakTs) || !Number.isFinite(tapTs) || tapTs >= breakTs);
+
+  const h4Break =
+    hasD1TapAfterBreak && d1BreakBias !== "NEUTRAL"
+      ? findH4BreakAfterTap(h4Candles, d1BreakBias, Number.isFinite(tapTs) ? tapTs : breakTs) ||
+        evaluateH4BreakoutInDirection(h4Candles, d1BreakBias, d1Break.datetime)
+      : null;
+
+  const h4Structure = h4Candles.length >= 5 ? detectH4Structure(h4Candles) : null;
+  const h4AlignedBias =
+    h4Break?.bias === "BULLISH" || h4Break?.bias === "BEARISH"
+      ? h4Break.bias
+      : hasD1TapAfterBreak &&
+          (h4Structure?.direction === "BULLISH" || h4Structure?.direction === "BEARISH")
+        ? h4Structure.direction
+        : "NEUTRAL";
+
+  const dBias =
+    d1Break && (d1BreakBias === "BULLISH" || d1BreakBias === "BEARISH")
+      ? d1BreakBias
+      : d1Dir;
+
+  const h4Bias =
+    d1Break && hasD1TapAfterBreak && h4AlignedBias === dBias
+      ? h4AlignedBias
+      : "NEUTRAL";
+
+  const closePrice =
+    h4Break?.close ?? d1Break?.close ?? d1Candles[d1Candles.length - 1]?.close ?? null;
+
+  return {
+    wBias: w1Bias,
+    dBias,
+    h4Bias,
+    isConsolidation: false,
+    boxRange: "",
+    justRealigned: Boolean(w1Bias !== "NEUTRAL" && dBias === w1Bias && h4Bias === dBias),
+    closePrice,
+    closeTimeLabel: formatWatTimestamp()
+  };
+}
+
+async function runDailyAlignedScan({
   targetCount = MARKET_SCAN_TARGET_COUNT,
   paceMs = MARKET_SCAN_PAIR_DELAY_MS,
   chatIds = null,
-  triggerLabel = "WEEKLY MARKET SCAN",
-  allowWeekend = false,
-  listOnly = false
+  triggerLabel = "DAILY 0600AM MARKET SCAN",
+  allowWeekend = false
 } = {}) {
   if (isMarketScannerRunning) return;
   if (!allowWeekend && !isWeekdayInWat()) return;
 
   isMarketScannerRunning = true;
-  let matchedCount = 0;
-  const sentPairs = [];
+  let checkedCount = 0;
   const scanItems = [];
 
-  console.log("[SCAN] Started:", triggerLabel, { targetCount, paceMs, allowWeekend });
+  console.log("[DAILY SCAN] Started:", triggerLabel, { targetCount, paceMs, allowWeekend });
 
   try {
     const recipients = Array.isArray(chatIds) && chatIds.length > 0
@@ -5214,22 +5289,104 @@ async function runPacedMarketScan({
       : await getActiveTargetChatIds();
 
     if (!recipients.length) {
-      console.log("[SCAN] Aborted: no recipients found.");
+      console.log("[DAILY SCAN] Aborted: no recipients found.");
       return;
     }
 
     const scanList = shuffleMarketUniverse(BASE_MARKET_UNIVERSE);
-    console.log("[SCAN] Recipients & universe:", { recipients: recipients.length, pool: scanList.length });
+
+    for (let i = 0; i < scanList.length; i++) {
+      if (checkedCount >= targetCount) break;
+
+      const symbol = normalizeSymbol(scanList[i]);
+
+      try {
+        const rawW1 = await getMarketCandles(symbol, "1week", 100);
+        await new Promise((resolve) => setTimeout(resolve, 8500));
+        const rawD1 = await getMarketCandles(symbol, "1day", 150);
+        await new Promise((resolve) => setTimeout(resolve, 8500));
+        const rawH4 = await getMarketCandles(symbol, "4h", 150);
+
+        const d1Candles = filterCompletedDailyCandles(rawD1).candles;
+        const h4Candles = filterCompletedH4Candles(rawH4);
+        const mergedW1 = mergeWeeklyCandlesWithDailyFallback(
+          filterCompletedWeeklyCandles(rawW1).candles,
+          d1Candles
+        );
+        const w1Candles = prepareStorylineCandles(mergedW1, { excludeWeekends: false });
+
+        if (d1Candles.length >= 5) {
+          checkedCount += 1;
+          const evaluated = evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles);
+          scanItems.push({
+            symbol,
+            ...evaluated
+          });
+        }
+      } catch (err) {
+        console.warn("[DAILY SCAN] Error on pair:", symbol, err && err.message);
+      }
+
+      if (checkedCount < targetCount && i < scanList.length - 1) {
+        await new Promise((resolve) => setTimeout(resolve, paceMs));
+      }
+    }
+
+    const headerLabel = `${triggerLabel} · ${formatWatTimestamp()}`;
+    const compiledReport = buildConsolidatedScanReport(scanItems, lastMarketScanState, headerLabel);
+    const reportChunks = splitTelegramReport(compiledReport);
+
+    for (const chatId of recipients) {
+      for (let c = 0; c < reportChunks.length; c++) {
+        await sendMessage(chatId, reportChunks[c]);
+        if (c < reportChunks.length - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 400));
+        }
+      }
+    }
+  } finally {
+    isMarketScannerRunning = false;
+    console.log("[DAILY SCAN] Finished:", { checkedCount, totalReported: scanItems.length });
+  }
+}
+
+async function runPacedMarketScan({
+  targetCount = MARKET_SCAN_TARGET_COUNT,
+  paceMs = MARKET_SCAN_PAIR_DELAY_MS,
+  chatIds = null,
+  triggerLabel = "WEEKLY MARKET SCAN",
+  allowWeekend = true
+} = {}) {
+  if (isMarketScannerRunning) return;
+  if (!allowWeekend && !isWeekdayInWat()) return;
+
+  isMarketScannerRunning = true;
+  let matchedCount = 0;
+  const scanItems = [];
+  const seenInThisScan = new Set();
+
+  console.log("[SUNDAY SCAN] Started:", triggerLabel, { targetCount, paceMs, allowWeekend });
+
+  try {
+    const recipients = Array.isArray(chatIds) && chatIds.length > 0
+      ? chatIds
+      : await getActiveTargetChatIds();
+
+    if (!recipients.length) {
+      console.log("[SUNDAY SCAN] Aborted: no recipients found.");
+      return;
+    }
+
+    const scanList = shuffleMarketUniverse(BASE_MARKET_UNIVERSE);
 
     for (let i = 0; i < scanList.length; i++) {
       if (matchedCount >= targetCount) break;
 
       const symbol = normalizeSymbol(scanList[i]);
-      console.log("[SCAN] Checking pair:", symbol, { matchedCount, targetCount });
 
       try {
         const rawW1 = await getMarketCandles(symbol, "1week", 100);
-        await new Promise(resolve => setTimeout(resolve, 8500));
+        await new Promise((resolve) => setTimeout(resolve, 8500));
         const rawD1 = await getMarketCandles(symbol, "1day", 150);
 
         const d1Candles = filterCompletedDailyCandles(rawD1).candles;
@@ -5243,7 +5400,7 @@ async function runPacedMarketScan({
           const d1Structure = detectDailyStructure(d1Candles);
           const w1Setup = evaluateLastWeekCloseSetup(w1Candles, d1Structure?.keyLevels || []);
 
-          if (w1Setup) {
+          if (w1Setup && (w1Setup.bias === "BULLISH" || w1Setup.bias === "BEARISH")) {
             const d1State = evaluateTfStoryline(d1Candles, {
               bias: w1Setup.bias,
               keyLevels: d1Structure?.keyLevels || []
@@ -5263,105 +5420,41 @@ async function runPacedMarketScan({
             );
 
             if (breakMatchesBias && insideLastWeek) {
-              const newChatsForSetup = recipients.filter(recipientChatId => {
-                const perChatSetupKey = `${recipientChatId}:${symbol}:${w1Setup.weekDate}:${w1Setup.bias}:${latestBreak.type}:${latestBreak.datetime}`;
-                return !deliveredWeeklySetups.has(perChatSetupKey);
-              });
-
-              if (newChatsForSetup.length > 0) {
-                for (const recipientChatId of newChatsForSetup) {
-                  const perChatSetupKey = `${recipientChatId}:${symbol}:${w1Setup.weekDate}:${w1Setup.bias}:${latestBreak.type}:${latestBreak.datetime}`;
-                  deliveredWeeklySetups.add(perChatSetupKey);
-                }
-
+              const dedupeKey = `${symbol}:${w1Setup.weekDate}:${w1Setup.bias}:${latestBreak.type}:${latestBreak.datetime}`;
+              if (!seenInThisScan.has(dedupeKey)) {
+                seenInThisScan.add(dedupeKey);
                 matchedCount += 1;
 
-                const emoji = w1Setup.bias === "BULLISH" ? "🟢" : "🔴";
-                const d1BreakDir = latestBreak.bias || w1Setup.bias || "";
-                const d1ScanLabel = `${d1BreakDir ? `${d1BreakDir} ` : ""}${latestBreak.type}`;
-                const wBias = w1Setup?.bias || "NEUTRAL";
-                const dBias = d1BreakDir === "BULLISH" || d1BreakDir === "BEARISH"
-                  ? d1BreakDir
-                  : (d1Structure?.direction === "BULLISH" || d1Structure?.direction === "BEARISH"
-                    ? d1Structure.direction
-                    : "NEUTRAL");
-                const h4Bias = dBias;
+                const dBias =
+                  latestBreak?.bias === "BULLISH" || latestBreak?.bias === "BEARISH"
+                    ? latestBreak.bias
+                    : w1Setup.bias;
 
                 scanItems.push({
                   symbol,
-                  wBias,
+                  wBias: w1Setup.bias,
                   dBias,
-                  h4Bias,
+                  h4Bias: dBias,
                   isConsolidation: false,
                   boxRange: "",
                   justRealigned: false,
                   closePrice: latestBreak?.close ?? null,
-                  closeTimeLabel: typeof formatWatTimestamp === "function" ? formatWatTimestamp() : ""
+                  closeTimeLabel: formatWatTimestamp()
                 });
-                sentPairs.push(`${matchedCount}. ${emoji} <b>${symbol}</b> - ${w1Setup?.reason || wBias}`);
-
-                for (const recipientChatId of newChatsForSetup) {
-                  const parsedCid = parseChatId(recipientChatId);
-                  if (!parsedCid) continue;
-
-                  try {
-                    const existingRows = await databaseRequest(
-                      `watchlist?chat_id=eq.${parsedCid}&symbol=eq.${encodeURIComponent(symbol)}&select=symbol,is_active`
-                    );
-
-                    if (!Array.isArray(existingRows) || existingRows.length === 0) {
-                      await databaseRequest("watchlist", "POST", {
-                        chat_id: parsedCid,
-                        symbol,
-                        is_active: true
-                      });
-                    } else if (!existingRows[0].is_active) {
-                      await databaseRequest(
-                        `watchlist?chat_id=eq.${parsedCid}&symbol=eq.${encodeURIComponent(symbol)}`,
-                        "PATCH",
-                        { is_active: true }
-                      );
-                    }
-                  } catch (wlErr) {
-                    console.warn("[SCAN] Watchlist sync skipped for pair:", symbol, wlErr && wlErr.message);
-                  }
-
-                  const pairNotificationMsg =
-                    `<b>${emoji} ${escapeHtml(symbol)} — ${escapeHtml(wBias)} SETUP</b>\n` +
-                    `• <b>W1:</b> ${escapeHtml(w1Setup?.reason || wBias)}\n` +
-                    `• <b>D1 Break:</b> ${escapeHtml(d1ScanLabel)}\n` +
-                    (latestBreak?.close !== undefined && latestBreak?.close !== null
-                      ? `• <b>Break Close:</b> <code>${escapeHtml(String(latestBreak.close))}</code>\n`
-                      : "") +
-                    `<i>Added to watchlist — bias & structure context only.</i>`;
-
-                  if (!listOnly) {
-                    await sendMessage(
-                      recipientChatId,
-                      pairNotificationMsg,
-                      typeof buildStorylineInlineKeyboard === "function"
-                        ? buildStorylineInlineKeyboard(symbol)
-                        : undefined
-                    );
-                    await new Promise(resolve => setTimeout(resolve, 250));
-                  }
-                }
               }
             }
           }
         }
       } catch (err) {
-        console.warn("[SCAN] Error on pair:", symbol, err && err.message);
+        console.warn("[SUNDAY SCAN] Error on pair:", symbol, err && err.message);
       }
 
       if (matchedCount < targetCount && i < scanList.length - 1) {
-        await new Promise(resolve => setTimeout(resolve, paceMs));
+        await new Promise((resolve) => setTimeout(resolve, paceMs));
       }
     }
 
-    const headerLabel = typeof formatWatTimestamp === "function"
-      ? `H4 close ${formatWatTimestamp()}`
-      : `${triggerLabel || "H4 close"}`.trim();
+    const headerLabel = `${triggerLabel} · ${formatWatTimestamp()}`;
     const compiledReport = buildConsolidatedScanReport(scanItems, lastMarketScanState, headerLabel);
     const reportChunks = splitTelegramReport(compiledReport);
 
@@ -5375,10 +5468,10 @@ async function runPacedMarketScan({
     }
   } finally {
     isMarketScannerRunning = false;
-    console.log("[SCAN] Finished:", { matchedCount, sentPairs });
+    console.log("[SUNDAY SCAN] Finished:", { matchedCount, totalAligned: scanItems.length });
   }
-   }
-          
+}
+
   const dailySummaryStateByPair = new Map();
 const deliveredH4Confirmations = new Set();
 
