@@ -3368,9 +3368,9 @@ async function runScheduledBotJobs(targetChatId) {
     }
   }
 
-  // TEMP TEST: Daily test trigger at 7:10 AM WAT (restore to hour === 6 and daily-6am-${dateKey} after test)
-  if (hour === 7 && minute >= 10) {
-    const dailyKey = `daily-test-710-${dateKey}`;
+  // Daily 9:10 AM WAT scan trigger (compiled list only to all active recipients)
+  if (hour === 9 && minute >= 10) {
+    const dailyKey = `daily-910am-${dateKey}`;
     if (lastDailyFiveAmRunKey !== dailyKey) {
       lastDailyFiveAmRunKey = dailyKey;
       try {
@@ -3378,21 +3378,21 @@ async function runScheduledBotJobs(targetChatId) {
           await runPacedMarketScan({
             targetCount: MARKET_SCAN_TARGET_COUNT,
             paceMs: MARKET_SCAN_PAIR_DELAY_MS,
-            chatIds: targetChatId ? [targetChatId] : null,
-            triggerLabel: "DAILY 6AM MARKET SCAN",
-            allowWeekend: false
+            chatIds: null,
+            triggerLabel: "DAILY 910AM MARKET SCAN",
+            allowWeekend: false,
+            listOnly: true
           });
         }
-        console.log(`Ran daily 6 AM universal market scan & alignment for ${dateKey} (WAT)`);
+        console.log(`Ran daily 9:10 AM WAT compiled market scan for ${dateKey}`);
       } catch (err) {
-        console.error("Daily 6 AM job error:", err?.message || err);
+        console.error("Daily 9:10 AM job error:", err?.message || err);
       } finally {
         resetDailyAlignedState();
       }
     }
   }
-}
-
+  
 async function handleNaturalConversation(chatId, rawText) {
   const text = String(rawText || "").trim();
   const lower = text.toLowerCase();
@@ -4995,11 +4995,11 @@ const activeTapTs =
 }
 
   const BASE_MARKET_UNIVERSE = [
-  // Crypto (2)
-  "BTC/USD", "ETH/USD",
+  // Crypto
+  "BTC/USD", "ETH/USD", "SOL/USD", "XRP/USD", "ADA/USD", "LINK/USD", "DOT/USD", "AVAX/USD",
 
-  // Metals (2)
-  "XAU/USD", "XAG/USD",
+  // Metals
+  "XAU/USD", "XAG/USD","USOIL",
 
   // Forex Majors (7)
   "EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD", "USD/CAD", "NZD/USD",
@@ -5013,6 +5013,7 @@ const activeTapTs =
   "CHF/JPY"
 ];
 
+
 function shuffleMarketUniverse(list) {
   const arr = [...list];
   for (let i = arr.length - 1; i > 0; i--) {
@@ -5022,8 +5023,8 @@ function shuffleMarketUniverse(list) {
   return arr;
 }
 
-const MARKET_SCAN_TARGET_COUNT = 10;
-const MARKET_SCAN_PAIR_DELAY_MS = 75000;
+const MARKET_SCAN_TARGET_COUNT = 20;
+const MARKET_SCAN_PAIR_DELAY_MS = 90000;
 
 let isMarketScannerRunning = false;
 let lastWeeklyAutoScanKey = null;
@@ -5153,7 +5154,8 @@ const lastMarketScanState = {};
   paceMs = MARKET_SCAN_PAIR_DELAY_MS,
   chatIds = null,
   triggerLabel = "WEEKLY MARKET SCAN",
-  allowWeekend = false
+  allowWeekend = false,
+  listOnly = false
 } = {}) {
   if (isMarketScannerRunning) return;
   if (!allowWeekend && !isWeekdayInWat()) return;
@@ -5292,14 +5294,15 @@ scanItems.push({
               : "") +
             `<i>Added to watchlist — bias & structure context only.</i>`;
 
-          await sendMessage(
-            recipientChatId,
-            pairNotificationMsg,
-            typeof buildStorylineInlineKeyboard === "function"
-              ? buildStorylineInlineKeyboard(symbol)
-              : undefined
-          );
-                            await new Promise(resolve => setTimeout(resolve, 250));
+                    if (!listOnly) {
+            await sendMessage(
+              recipientChatId,
+              pairNotificationMsg,
+              typeof buildStorylineInlineKeyboard === "function"
+                ? buildStorylineInlineKeyboard(symbol)
+                : undefined
+            );
+            await new Promise(resolve => setTimeout(resolve, 250));      
         }
       }
     }
