@@ -3372,24 +3372,48 @@ async function runScheduledBotJobs(targetChatId) {
     }
   }
 
-  // 2. Daily 6:00 AM WAT scan trigger: W1 + D1 + H4 aligned list
-  if (hours24 === 6 && Number(minutes) >= 0) {
-    const dailyKey = `daily-0600am-${dateKey}`;
-    if (lastDailyFiveAmRunKey !== dailyKey) {
-      lastDailyFiveAmRunKey = dailyKey;
+  // 2a. Daily 7:00 AM WAT scan trigger (1st daily scan)
+  if (hours24 === 7 && Number(minutes) >= 0) {
+    const dailyAmKey = `daily-0700am-${dateKey}`;
+    if (lastDailyFiveAmRunKey !== dailyAmKey) {
+      lastDailyFiveAmRunKey = dailyAmKey;
       try {
         if (!isMarketScannerRunning) {
           await runDailyAlignedScan({
             targetCount: MARKET_SCAN_TARGET_COUNT,
             paceMs: MARKET_SCAN_PAIR_DELAY_MS,
             chatIds: null,
-            triggerLabel: "DAILY 0600AM ALIGNED SCAN",
+            triggerLabel: "DAILY 0700AM ALIGNED SCAN",
             allowWeekend: false
           });
         }
-        console.log(`Ran daily 6:00 AM WAT aligned scan for ${dateKey}`);
+        console.log(`Ran daily 7:00 AM WAT aligned scan for ${dateKey}`);
       } catch (err) {
-        console.error("Daily 6:00 AM job error:", err?.message || err);
+        console.error("Daily 7:00 AM job error:", err?.message || err);
+      } finally {
+        resetDailyAlignedState();
+      }
+    }
+  }
+
+  // 2b. Daily 7:00 PM WAT scan trigger (2nd daily scan)
+  if (hours24 === 19 && Number(minutes) >= 0) {
+    const dailyPmKey = `daily-0700pm-${dateKey}`;
+    if (lastDailyPmRunKey !== dailyPmKey) {
+      lastDailyPmRunKey = dailyPmKey;
+      try {
+        if (!isMarketScannerRunning) {
+          await runDailyAlignedScan({
+            targetCount: MARKET_SCAN_TARGET_COUNT,
+            paceMs: MARKET_SCAN_PAIR_DELAY_MS,
+            chatIds: null,
+            triggerLabel: "DAILY 0700PM ALIGNED SCAN",
+            allowWeekend: false
+          });
+        }
+        console.log(`Ran daily 7:00 PM WAT aligned scan for ${dateKey}`);
+      } catch (err) {
+        console.error("Daily 7:00 PM job error:", err?.message || err);
       } finally {
         resetDailyAlignedState();
       }
