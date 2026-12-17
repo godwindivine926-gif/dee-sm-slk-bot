@@ -5371,6 +5371,7 @@ async function runDailyAlignedScan({
             symbol,
             ...evaluated
           });
+          console.log(`[DAILY SCAN] (${checkedCount}/${targetCount}) ${symbol} -> W1:${evaluated.wBias || "?"} D1:${evaluated.dBias || "?"} H4:${evaluated.h4Bias || "?"} realigned:${Boolean(evaluated.justRealigned)}`);
         }
       } catch (err) {
         console.warn("[DAILY SCAN] Error on pair:", symbol, err && err.message);
