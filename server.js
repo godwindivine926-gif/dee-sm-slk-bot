@@ -5997,7 +5997,14 @@ function startWatchlistMonitor() {
     );
   }, 15000);
 
-    setInterval(() => {
+  // Check scheduled daily/weekly bot jobs every 60s
+  setInterval(() => {
+    runScheduledBotJobs(null).catch(err =>
+      console.error("Scheduled bot jobs tick error:", err?.message || err)
+    );
+  }, 60 * 1000);
+
+  setInterval(() => {
     const h4Slot = getCurrentH4CloseSlot();
     if (h4Slot && h4Slot !== lastH4WatchlistSlotRun) {
       lastH4WatchlistSlotRun = h4Slot;
