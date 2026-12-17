@@ -5046,7 +5046,7 @@ const activeTapTs =
   "BTC/USD", "ETH/USD", "SOL/USD", "XRP/USD", "ADA/USD", "LINK/USD", "DOT/USD", "AVAX/USD",
 
   // Metals
-  "XAU/USD", "XAG/USD","USOIL",
+  "XAU/USD",
 
   // Forex Majors (7)
   "EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD", "USD/CAD", "NZD/USD",
@@ -5070,7 +5070,7 @@ function shuffleMarketUniverse(list) {
   return arr;
 }
 
-const MARKET_SCAN_TARGET_COUNT = 39;
+const MARKET_SCAN_TARGET_COUNT = 37;
 const MARKET_SCAN_PAIR_DELAY_MS = 75000;
 
 let isMarketScannerRunning = false;
