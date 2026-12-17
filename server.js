@@ -4453,10 +4453,27 @@ function getCurrentH4CloseSlot(now = new Date()) {
 
 const knownChatIds = new Set();
 
+const persistedBotUserIds = new Set();
+
+async function persistBotUserChatId(parsedChatId) {
+  if (!parsedChatId || persistedBotUserIds.has(parsedChatId)) return;
+  persistedBotUserIds.add(parsedChatId);
+  try {
+    await databaseRequest("bot_users?on_conflict=chat_id", "POST", {
+      chat_id: parsedChatId
+    });
+  } catch (_) {
+    // Safe fallback if bot_users table is absent
+  }
+}
+
 function rememberChatId(chatId) {
   try {
     const parsed = parseChatId(chatId);
-    if (parsed) knownChatIds.add(parsed);
+    if (parsed) {
+      knownChatIds.add(parsed);
+      void persistBotUserChatId(parsed);
+    }
   } catch (_) {}
 }
 
