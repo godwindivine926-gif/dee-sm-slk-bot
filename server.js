@@ -3414,9 +3414,9 @@ async function runScheduledBotJobs(targetChatId) {
     }
   }
 
-  // 2b. Daily 7:00 PM WAT scan trigger (2nd daily scan)
-  if (hours24 === 19 && Number(minutes) >= 0) {
-    const dailyPmKey = `daily-0700pm-${dateKey}`;
+  // 2b. Daily 8:00 PM WAT scan trigger (2nd daily scan)
+  if (hours24 === 20 && Number(minutes) >= 0) {
+    const dailyPmKey = `daily-0800pm-${dateKey}`;
     if (lastDailyPmRunKey !== dailyPmKey) {
       lastDailyPmRunKey = dailyPmKey;
       try {
@@ -3425,11 +3425,11 @@ async function runScheduledBotJobs(targetChatId) {
             targetCount: MARKET_SCAN_TARGET_COUNT,
             paceMs: MARKET_SCAN_PAIR_DELAY_MS,
             chatIds: null,
-            triggerLabel: "DAILY 0700PM ALIGNED SCAN",
+            triggerLabel: "DAILY 0800PM ALIGNED SCAN",
             allowWeekend: false
           });
         }
-        console.log(`Ran daily 7:00 PM WAT aligned scan for ${dateKey}`);
+        console.log(`Ran daily 8:00 PM WAT aligned scan for ${dateKey}`);
       } catch (err) {
         console.error("Daily 7:00 PM job error:", err?.message || err);
       } finally {
@@ -5385,9 +5385,11 @@ async function runDailyAlignedScan({
     const compiledReport = buildConsolidatedScanReport(scanItems, lastMarketScanState, headerLabel);
     const reportChunks = splitTelegramReport(compiledReport);
 
+    console.log("[DAILY SCAN] Sending report to recipients:", recipients, "chunks:", reportChunks.length);
     for (const chatId of recipients) {
       for (let c = 0; c < reportChunks.length; c++) {
         await sendMessage(chatId, reportChunks[c]);
+        console.log("[DAILY SCAN] Sent chunk", c + 1, "of", reportChunks.length, "to", chatId);
         if (c < reportChunks.length - 1) {
           await new Promise((resolve) => setTimeout(resolve, 400));
         }
