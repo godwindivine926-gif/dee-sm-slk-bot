@@ -3354,6 +3354,7 @@ async function buildWatchlistAlignmentOverview(chatId, title = "WATCHLIST MTF OV
 
 let lastWeeklyRunKey = "";
 let lastDailyFiveAmRunKey = "";
+let lastDailyPmRunKey = "";
 let notifiedWatchlistAligned = new Set();
 
 function resetDailyAlignedState() {
