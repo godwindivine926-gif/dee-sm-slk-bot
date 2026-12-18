@@ -4467,8 +4467,9 @@ async function persistBotUserChatId(parsedChatId) {
     await databaseRequest("bot_users?on_conflict=chat_id", "POST", {
       chat_id: parsedChatId
     });
-  } catch (_) {
-    // Safe fallback if bot_users table is absent
+  } catch (err) {
+    persistedBotUserIds.delete(parsedChatId);
+    console.warn("[BOT_USERS] persist failed:", err?.response?.status || "", err?.response?.data || err?.message || err);
   }
 }
 
