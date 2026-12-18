@@ -597,7 +597,7 @@ async function answerCallbackQuery(callbackQueryId, text = "") {
 }
 
 async function databaseRequest(path, method = "GET", body = null) {
-  if (!SUPABASE_URL || !SUPABASE_KEY) {
+  const dbKey = SUPABASE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY; if (!SUPABASE_URL || !dbKey) {
     throw new Error("Supabase configuration is missing.");
   }
 
@@ -606,7 +606,9 @@ async function databaseRequest(path, method = "GET", body = null) {
     url: `${SUPABASE_URL.replace(/\/+$/, "")}/rest/v1/${path}`,
     headers: {
       ...supabaseHeaders,
-      Prefer: "return=representation"
+      apikey: dbKey,
+      Authorization: `Bearer ${dbKey}`,
+      Prefer: "resolution=merge-duplicates,return=representation"
     },
     data: body,
     timeout: 10000
