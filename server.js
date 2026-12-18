@@ -3417,9 +3417,9 @@ async function runScheduledBotJobs(targetChatId) {
 
 void runTargetedH4PullbackCheck(async(sym)=>{const c=await getMarketCandles(sym,"4h",60);if(!Array.isArray(c)||c.length<10)return null;const st=detectDailyStructure(c);return{h4Bias:st&&st.bias||null,close:c[c.length-1].close};});
 
-  // 2b. Daily 8:00 PM WAT scan trigger (2nd daily scan)
-  if (hours24 === 20 && Number(minutes) >= 0) {
-    const dailyPmKey = `daily-0800pm-${dateKey}`;
+  // 2b. Daily 7:00 PM WAT scan trigger (2nd daily scan)
+  if (hours24 === 19 && Number(minutes) >= 0) {
+    const dailyPmKey = `daily-0700pm-${dateKey}`;
     if (lastDailyPmRunKey !== dailyPmKey) {
       lastDailyPmRunKey = dailyPmKey;
       try {
@@ -3432,7 +3432,7 @@ void runTargetedH4PullbackCheck(async(sym)=>{const c=await getMarketCandles(sym,
             allowWeekend: false
           });
         }
-        console.log(`Ran daily 8:00 PM WAT aligned scan for ${dateKey}`);
+        console.log(`Ran daily 7:00 PM WAT aligned scan for ${dateKey}`);
       } catch (err) {
         console.error("Daily 7:00 PM job error:", err?.message || err);
       } finally {
@@ -6056,6 +6056,9 @@ const h4RealignSentKeys = new Set();
 let lastH4WatcherSlot = "";
 let isH4WatcherRunning = false;
 
-function recordPullbackWatchlist(items,dateKey){h4PullbackWatchlist.clear();if(!Array.isArray(items))return;for(const x of items){const w=x&&x.wBias,d=x&&x.dBias,h4=x&&x.h4Bias;if((w==="BULLISH"||w==="BEARISH")&&w===d&&h4!==w&&x.symbol){h4PullbackWatchlist.set(x.symbol,{wBias:w,dBias:d,dateKey});}}console.log("[H4 WATCH] Recorded:",[...h4PullbackWatchlist.keys()]);}
+function recordPullbackWatchlist(items, dateKey) {
+  h4PullbackWatchlist.clear();
+  console.log("[H4 WATCH] Auto-populate disabled; watchlist cleared.");
+}
 function getLatestH4CloseUtcSlot(now=new Date()){const h=now.getUTCHours(),m=now.getUTCMinutes(),slot=Math.floor(h/4)*4;if(h!==slot||m<5||m>25)return null;const iso=now.toISOString().slice(0,10),hh=String(slot).padStart(2,"0");return{key:iso+"T"+hh+":00Z",label:iso+" "+hh+":00 UTC"};}
 async function runTargetedH4PullbackCheck(evalFn){if(isH4WatcherRunning||!h4PullbackWatchlist.size||typeof evalFn!=="function")return;const slot=getLatestH4CloseUtcSlot();if(!slot||lastH4WatcherSlot===slot.key)return;isH4WatcherRunning=true;lastH4WatcherSlot=slot.key;try{const realigned=[];for(const[sym,meta]of[...h4PullbackWatchlist.entries()]){const k="h4-"+slot.key+"-"+sym;if(h4RealignSentKeys.has(k))continue;try{const r=await evalFn(sym);if(r&&r.dBias&&r.dBias!==meta.dBias){h4PullbackWatchlist.delete(sym);continue;}if(r&&r.h4Bias===meta.dBias){h4RealignSentKeys.add(k);h4PullbackWatchlist.delete(sym);realigned.push({sym,dir:meta.dBias==="BULLISH"?"BUY (W↑ D↑ H4↑)":"SELL (W↓ D↓ H4↓)",price:r.price??r.close??null});}}catch(e){console.warn("[H4 WATCH]",sym,e&&e.message||e);}await new Promise(r=>setTimeout(r,12000));}if(realigned.length&&typeof getActiveTargetChatIds==="function"&&typeof sendMessage==="function"){const ids=await getActiveTargetChatIds();const lines=realigned.map(x=>x.price?"• <b>"+x.sym+"</b> — "+x.dir+" @ <code>"+x.price+"</code>":"• <b>"+x.sym+"</b> — "+x.dir);const msg="🔔 <b>H4 PULLBACK REALIGNED</b> ("+slot.label+")\n\n"+lines.join("\n")+"\n\n<i>Now aligned with W1 & D1.</i>";for(const id of ids){try{await sendMessage(id,msg);}catch(e){console.warn("[H4 WATCH] send",id,e&&e.message||e);}}}}finally{isH4WatcherRunning=false;}}
