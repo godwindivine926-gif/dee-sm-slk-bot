@@ -3406,7 +3406,7 @@ async function runScheduledBotJobs(targetChatId) {
             paceMs: MARKET_SCAN_PAIR_DELAY_MS,
             chatIds: null,
             triggerLabel: "DAILY 0700AM ALIGNED SCAN",
-            allowWeekend: false
+            allowWeekend: true
           });
         }
         console.log(`Ran daily 7:00 AM WAT aligned scan for ${dateKey}`);
@@ -3433,7 +3433,7 @@ void runTargetedH4PullbackCheck(async(sym)=>{const c=await getMarketCandles(sym,
             paceMs: MARKET_SCAN_PAIR_DELAY_MS,
             chatIds: null,
             triggerLabel: "DAILY 0800PM ALIGNED SCAN",
-            allowWeekend: false
+            allowWeekend: true
           });
         }
         console.log(`Ran daily 7:00 PM WAT aligned scan for ${dateKey}`);
@@ -4490,6 +4490,7 @@ const sentAlertKeys = new Set();
 let isMonitorRunning = false;
 let hasCompletedInitialSeed = false;
 
+function isCryptoWeekendSymbol(sym){const u=String(sym||"").toUpperCase();const base=u.split("/")[0].replace(/(USDT|USDC|USD|PERP)$/i,"");return ["BTC","ETH","SOL","XRP","BNB","ADA","DOGE","AVAX","LINK","DOT","LTC","TRX","TON","SUI","NEAR","APT","ATOM","UNI","XLM","BCH","ETC","FIL","ARB","OP","PEPE","SHIB"].includes(base)||u.endsWith("USDT")||u.endsWith("USDC");}function isWeekendWat(){return !isWeekdayInWat();}
 function isWeekdayInWat(referenceDate = new Date()) {
   const wat = getWatParts(referenceDate);
   if (!wat) return true;
@@ -5351,7 +5352,10 @@ async function runDailyAlignedScan({
       return;
     }
 
-    const scanList = shuffleMarketUniverse(BASE_MARKET_UNIVERSE);
+    const isWeekendCryptoMode = !isWeekdayInWat();
+    const baseUniverse = isWeekendCryptoMode ? BASE_MARKET_UNIVERSE.filter((x) => isCryptoWeekendSymbol(normalizeSymbol(x))) : BASE_MARKET_UNIVERSE;
+    const scanList = shuffleMarketUniverse(baseUniverse);
+    if (isWeekendCryptoMode) console.log(`[DAILY SCAN] Weekend crypto-only mode: ${scanList.length} pairs`);
 
     for (let i = 0; i < scanList.length; i++) {
       if (checkedCount >= targetCount) break;
@@ -6064,4 +6068,4 @@ let isH4WatcherRunning = false;
 
 function recordPullbackWatchlist(items, label = "scan") {   if (!Array.isArray(items)) return;   let tracked = 0;   for (const item of items) {     const sym = item?.symbol || item?.pair;     if (!sym) continue;     const w1 = String(item?.w1 || item?.weeklyBias || "").toUpperCase();     const d1 = String(item?.d1 || item?.dailyBias || "").toUpperCase();     const h4 = String(item?.h4 || item?.h4Bias || "").toUpperCase();     const wdAligned = (w1 === "BULLISH" && d1 === "BULLISH") || (w1 === "BEARISH" && d1 === "BEARISH");     const isPullback = wdAligned && h4 !== w1;     if (isPullback) {       h4PullbackWatchlist.set(sym, { symbol: sym, bias: w1, dBias: w1, w1, d1, recordedAt: Date.now(), source: label });       tracked++;     } else {       h4PullbackWatchlist.delete(sym);     }   }   console.log(`[H4 WATCH] Tracked ${tracked} pullback pairs from ${label} (memory only).`); }
 function getLatestH4CloseUtcSlot(now=new Date()){const h=now.getUTCHours(),m=now.getUTCMinutes(),slot=Math.floor(h/4)*4;if(h!==slot||m<5||m>25)return null;const iso=now.toISOString().slice(0,10),hh=String(slot).padStart(2,"0");return{key:iso+"T"+hh+":00Z",label:iso+" "+hh+":00 UTC"};}
-async function runTargetedH4PullbackCheck(evalFn){if(isH4WatcherRunning||!h4PullbackWatchlist.size||typeof evalFn!=="function")return;const slot=getLatestH4CloseUtcSlot();if(!slot||lastH4WatcherSlot===slot.key)return;isH4WatcherRunning=true;lastH4WatcherSlot=slot.key;try{const realigned=[];for(const[sym,meta]of[...h4PullbackWatchlist.entries()]){const k="h4-"+slot.key+"-"+sym;if(h4RealignSentKeys.has(k))continue;try{const r=await evalFn(sym);if(r&&r.dBias&&r.dBias!==meta.dBias){h4PullbackWatchlist.delete(sym);continue;}const bo=(typeof detectRecentH4Breakout==="function"&&Array.isArray(r?.candles))?detectRecentH4Breakout(r.candles,meta.bias):null;if(bo||(r&&r.h4Bias===meta.dBias)){h4RealignSentKeys.add(k);h4PullbackWatchlist.delete(sym);realigned.push({sym,dir:meta.dBias==="BULLISH"?"BUY (W↑ D↑ H4↑)":"SELL (W↓ D↓ H4↓)",price:bo?.closePrice??r?.price??r?.close??null,boLevel:bo?.level??null});}}catch(e){console.warn("[H4 WATCH]",sym,e&&e.message||e);}await new Promise(r=>setTimeout(r,12000));}if(realigned.length&&typeof getActiveTargetChatIds==="function"&&typeof sendMessage==="function"){const ids=await getActiveTargetChatIds();const lines=realigned.map(x=>x.price?"• <b>"+x.sym+"</b> — "+x.dir+" @ <code>"+x.price+"</code>":"• <b>"+x.sym+"</b> — "+x.dir);const msg="🔔 <b>H4 PULLBACK REALIGNED</b> ("+slot.label+")\n\n"+lines.join("\n")+"\n\n<i>Now aligned with W1 & D1.</i>";for(const id of ids){try{await sendMessage(id,msg);}catch(e){console.warn("[H4 WATCH] send",id,e&&e.message||e);}}}}finally{isH4WatcherRunning=false;}}
+async function runTargetedH4PullbackCheck(evalFn){if(isH4WatcherRunning||!h4PullbackWatchlist.size||typeof evalFn!=="function")return;const slot=getLatestH4CloseUtcSlot();if(!slot||lastH4WatcherSlot===slot.key)return;isH4WatcherRunning=true;lastH4WatcherSlot=slot.key;try{const realigned=[];for(const[sym,meta]of[...h4PullbackWatchlist.entries()]){if(isWeekendWat()&&!isCryptoWeekendSymbol(sym))continue;const k="h4-"+slot.key+"-"+sym;if(h4RealignSentKeys.has(k))continue;try{const r=await evalFn(sym);if(r&&r.dBias&&r.dBias!==meta.dBias){h4PullbackWatchlist.delete(sym);continue;}const bo=(typeof detectRecentH4Breakout==="function"&&Array.isArray(r?.candles))?detectRecentH4Breakout(r.candles,meta.bias):null;if(bo||(r&&r.h4Bias===meta.dBias)){h4RealignSentKeys.add(k);h4PullbackWatchlist.delete(sym);realigned.push({sym,dir:meta.dBias==="BULLISH"?"BUY (W↑ D↑ H4↑)":"SELL (W↓ D↓ H4↓)",price:bo?.closePrice??r?.price??r?.close??null,boLevel:bo?.level??null});}}catch(e){console.warn("[H4 WATCH]",sym,e&&e.message||e);}await new Promise(r=>setTimeout(r,12000));}if(realigned.length&&typeof getActiveTargetChatIds==="function"&&typeof sendMessage==="function"){const ids=await getActiveTargetChatIds();const lines=realigned.map(x=>x.price?"• <b>"+x.sym+"</b> — "+x.dir+" @ <code>"+x.price+"</code>":"• <b>"+x.sym+"</b> — "+x.dir);const msg="🔔 <b>H4 PULLBACK REALIGNED</b> ("+slot.label+")\n\n"+lines.join("\n")+"\n\n<i>Now aligned with W1 & D1.</i>";for(const id of ids){try{await sendMessage(id,msg);}catch(e){console.warn("[H4 WATCH] send",id,e&&e.message||e);}}}}finally{isH4WatcherRunning=false;}}
