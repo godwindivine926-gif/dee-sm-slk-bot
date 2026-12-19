@@ -3447,8 +3447,12 @@ void runTargetedH4PullbackCheck(async(sym)=>{const c=await getMarketCandles(sym,
   }
 }
 
+function resetAiSession(chatId){if(typeof aiChatSessions!=="undefined")aiChatSessions.delete(String(chatId));}
+
 async function handleNaturalConversation(chatId, rawText) {
-  const text = String(rawText || "").trim();
+if (text === "/reset" || lower === "reset chat" || lower === "clear ai") { resetAiSession(chatId); await sendMessage(chatId, "AI chat memory cleared for this chat."); return true; }
+
+    const text = String(rawText || "").trim();
   const lower = text.toLowerCase();
 
   const mentionedPair = extractPairFromText(text);
