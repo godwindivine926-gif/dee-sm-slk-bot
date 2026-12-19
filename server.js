@@ -3557,12 +3557,12 @@ async function handleNaturalConversation(chatId, rawText) {
     return true;
   }
 
+  try{const reply=await askGeminiFallback(chatId,text);if(reply){await sendMessage(chatId,typeof escapeHtml==="function"?escapeHtml(reply):reply);return true;}}catch(err){console.error("[AI CHAT]",err&&err.message||err);}
     await sendMessage(
     chatId,
     `I'm on deck—send a pair like <code>EURUSD</code>, ask <i>"which pair are we trading today?"</i> or <i>"which pair are we trading this week?"</i>, or use <code>/help</code>.`
   );
   return true;
-  try{const reply=await askGeminiFallback(chatId,text);if(reply){await sendMessage(chatId,typeof escapeHtml==="function"?escapeHtml(reply):reply);return true;}}catch(err){console.error("[AI CHAT]",err&&err.message||err);}return false;
 }
 
 async function buildTradingPlanByScope(chatId, scope = "today") {
