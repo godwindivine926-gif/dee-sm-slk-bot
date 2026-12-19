@@ -364,7 +364,6 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
   parts.push(`Not aligned (W and D disagree): ${notAligned.length ? notAligned.join(", ") : "None"}`);
   parts.push(`Changed since last list: ${changes.length ? changes.join("; ") : "None"}`);
 
-  parts.push(`Scanned: ${scanItems.length} pairs · Aligned: ${alignedSells.length + alignedBuys.length} (S:${alignedSells.length}/B:${alignedBuys.length}) · Realigned: ${justAligned.length} · Pullback: ${pullbacks.length} · Consol: ${consolidations.length} · Other: ${notAligned.length} · Changes: ${changes.length}`);
   return parts.join("\n\n");
 }
 
