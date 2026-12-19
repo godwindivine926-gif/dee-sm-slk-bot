@@ -3519,6 +3519,7 @@ async function handleNaturalConversation(chatId, rawText) {
     lower.includes("what can you do") ||
     lower.includes("help")
   ) {
+    try{const aiReply=await askGeminiFallback(chatId,text);if(aiReply){await sendMessage(chatId,typeof escapeHtml==="function"?escapeHtml(aiReply):aiReply);return true;}}catch(err){console.error("[AI CHAT]",err&&err.message||err);}
     await sendMessage(
       chatId,
       `I'm locked in, bro. Ask me things like <i>"what are we trading for the week?"</i>, <i>"any 4h breakout yet?"</i>, or <i>"check eurnzd"</i>, and I'll break down the W1, D1, and H4 picture for you.`
