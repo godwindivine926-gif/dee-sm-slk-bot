@@ -335,6 +335,9 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
     } else if (wdDisagree) {
       bucket = "NOT_ALIGNED";
       notAligned.push(symbol);
+    } else if ((dBias === "BULLISH" && h4Bias === "BEARISH") || (dBias === "BEARISH" && h4Bias === "BULLISH")) {
+      bucket = "NOT_ALIGNED";
+      notAligned.push(`${symbol} (H4${h4Arrow})`);
     } else {
       bucket = "PULLBACK";
       bias = dBias;
@@ -5301,17 +5304,17 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
     (!Number.isFinite(breakTs) || !Number.isFinite(tapTs) || tapTs >= breakTs);
 
   const h4Break =
-    hasD1TapAfterBreak && d1BreakBias !== "NEUTRAL"
+    d1BreakBias !== "NEUTRAL"
       ? findH4BreakAfterTap(h4Candles, d1BreakBias, Number.isFinite(tapTs) ? tapTs : breakTs) ||
-        evaluateH4BreakoutInDirection(h4Candles, d1BreakBias, d1Break.datetime)
+        evaluateH4BreakoutInDirection(h4Candles, d1BreakBias, d1Break?.datetime) ||
+        evaluateH4BreakoutInDirection(h4Candles, d1BreakBias === "BULLISH" ? "BEARISH" : "BULLISH", d1Break?.datetime)
       : null;
 
   const h4Structure = h4Candles.length >= 5 ? detectH4Structure(h4Candles) : null;
   const h4AlignedBias =
     h4Break?.bias === "BULLISH" || h4Break?.bias === "BEARISH"
       ? h4Break.bias
-      : hasD1TapAfterBreak &&
-          (h4Structure?.direction === "BULLISH" || h4Structure?.direction === "BEARISH")
+      : h4Structure?.direction === "BULLISH" || h4Structure?.direction === "BEARISH"
         ? h4Structure.direction
         : "NEUTRAL";
 
@@ -5320,10 +5323,7 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
       ? d1BreakBias
       : d1Dir;
 
-  const h4Bias =
-    d1Break && hasD1TapAfterBreak && h4AlignedBias === dBias
-      ? h4AlignedBias
-      : "NEUTRAL";
+  const h4Bias = h4AlignedBias;
 
   const closePrice =
     h4Break?.close ?? d1Break?.close ?? d1Candles[d1Candles.length - 1]?.close ?? null;
