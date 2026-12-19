@@ -5328,8 +5328,12 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
   const closePrice =
     h4Break?.close ?? d1Break?.close ?? d1Candles[d1Candles.length - 1]?.close ?? null;
 
+  const _d1BreakDir = (typeof d1Break !== "undefined" && d1Break && d1Break.direction) ? String(d1Break.direction).toUpperCase() : "";
+  const _d1BreakBias = _d1BreakDir.includes("BULL") || _d1BreakDir === "UP" ? "BULLISH" : (_d1BreakDir.includes("BEAR") || _d1BreakDir === "DOWN" ? "BEARISH" : "");
+  const _effectiveWBias = _d1BreakBias || (dBias && dBias !== "NEUTRAL" ? dBias : w1Bias);
+
   return {
-    wBias: w1Bias,
+    wBias: _effectiveWBias,
     dBias,
     h4Bias,
     isConsolidation: false,
