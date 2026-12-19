@@ -4266,6 +4266,12 @@ if (command === "/check") {
       return;
     }
     
+    if (lowerText === "/reset" || lowerText === "reset chat" || lowerText === "clear ai") {
+      resetAiSession(chatId);
+      await sendMessage(chatId, "🧹 AI chat memory cleared. Fresh context started.");
+      return;
+    }
+
     if (!lowerText.startsWith("/")) {
     const handled = await handleNaturalConversation(chatId, message.text);
     if (handled) return;
