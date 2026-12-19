@@ -1,3 +1,4 @@
+const {GoogleGenAI}=require("@google/genai");const aiChatSessions=new Map();function getAiClient(){const k=process.env.GEMINI_API_KEY;return k?new GoogleGenAI({apiKey:k}):null;}async function askGeminiFallback(chatId,text){const ai=getAiClient();if(!ai)return null;const k=String(chatId);let c=aiChatSessions.get(k);if(!c){c=ai.chats.create({model:"gemini-2.5-flash",config:{systemInstruction:"You are DEE SM SLK BOT AI. Be concise, direct, helpful."}});aiChatSessions.set(k,c);}const r=await c.sendMessage({message:text});return r&&r.text?String(r.text).trim():null;}
 require("dotenv").config();
 
 const express = require("express");
@@ -3560,6 +3561,7 @@ async function handleNaturalConversation(chatId, rawText) {
     `I'm on deck—send a pair like <code>EURUSD</code>, ask <i>"which pair are we trading today?"</i> or <i>"which pair are we trading this week?"</i>, or use <code>/help</code>.`
   );
   return true;
+  try{const reply=await askGeminiFallback(chatId,text);if(reply){await sendMessage(chatId,typeof escapeHtml==="function"?escapeHtml(reply):reply);return true;}}catch(err){console.error("[AI CHAT]",err&&err.message||err);}return false;
 }
 
 async function buildTradingPlanByScope(chatId, scope = "today") {
