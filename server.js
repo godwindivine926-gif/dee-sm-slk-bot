@@ -3453,7 +3453,7 @@ async function handleNaturalConversation(chatId, rawText) {
   const text = String(rawText || "").trim();
   const lower = text.toLowerCase();
 
-  if (text === "/reset" || lower === "reset chat" || lower === "clear ai") { resetAiSession(chatId); await sendMessage(chatId, "AI chat memory cleared for this chat."); return true; }
+  if (text === "/reset" || lower === "reset chat" || lower === "clear ai") { resetAiSession(chatId); await sendMessage(chatId, "🧹 AI chat memory cleared. Fresh context started."); return true; }
 
 
   const mentionedPair = extractPairFromText(text);
