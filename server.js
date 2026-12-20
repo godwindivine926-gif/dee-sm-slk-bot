@@ -5318,8 +5318,7 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
     d1Break && (d1Break.bias === "BULLISH" || d1Break.bias === "BEARISH")
       ? d1Break.bias
       : "";
-  const _effectiveWBias = _d1BreakBias || (dBias && dBias !== "NEUTRAL" ? dBias : w1Bias);
-
+  const _effectiveWBias = (dBias === "BULLISH" || dBias === "BEARISH") ? dBias : (_d1BreakBias || w1Bias);
   return {
     wBias: _effectiveWBias,
     dBias,
