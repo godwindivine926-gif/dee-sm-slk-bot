@@ -3163,9 +3163,7 @@ const isFullyAligned =
       : "🔴"
     : "⚠️";
 
-  const storylineDir = isFullyAligned
-    ? `${alignedBias} ALIGNED`
-    : "NOT ALIGNED";
+  const storylineDir = isFullyAligned ? (w1Bias === d1Bias ? `${alignedBias} ALIGNED` : `${alignedBias} D1-LED ALIGNED`) : "NOT ALIGNED";
 
     const structDir = typeof d1Structure !== "undefined" && (d1Structure?.direction === "BULLISH" || d1Structure?.direction === "BEARISH") ? d1Structure.direction : "";
     const d1BreakDir = d1State.latestBreak?.bias || structDir || (d1Bias === "BULLISH" || d1Bias === "BEARISH" ? d1Bias : "");
@@ -3427,7 +3425,7 @@ void runTargetedH4PullbackCheck(async(sym)=>{const c=await getMarketCandles(sym,
             targetCount: MARKET_SCAN_TARGET_COUNT,
             paceMs: MARKET_SCAN_PAIR_DELAY_MS,
             chatIds: null,
-            triggerLabel: "DAILY 0800PM ALIGNED SCAN",
+            triggerLabel: "DAILY 0700PM ALIGNED SCAN",
             allowWeekend: true
           });
         }
