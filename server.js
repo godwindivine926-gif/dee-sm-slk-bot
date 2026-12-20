@@ -3167,9 +3167,8 @@ const isFullyAligned =
     ? `${alignedBias} ALIGNED`
     : "NOT ALIGNED";
 
-    const d1BreakDir =
-    d1State.latestBreak?.bias ||
-    (d1Bias === "BULLISH" || d1Bias === "BEARISH" ? d1Bias : "");
+    const structDir = typeof d1Structure !== "undefined" && (d1Structure?.direction === "BULLISH" || d1Structure?.direction === "BEARISH") ? d1Structure.direction : "";
+    const d1BreakDir = d1State.latestBreak?.bias || structDir || (d1Bias === "BULLISH" || d1Bias === "BEARISH" ? d1Bias : "");
 
   const d1BreakLine = d1State.latestBreak
     ? `D1 ${d1BreakDir ? `${d1BreakDir} ` : ""}${d1State.latestBreak.type} @ <b>${formatPrice(d1State.latestBreak.close)}</b> · ${formatBreakDate12h(d1State.latestBreak.datetime)}`
@@ -3205,7 +3204,7 @@ const isFullyAligned =
         ? `<b>Status: CONFIRMED ALIGNED (${alignedBias} W1 + D1 + H4) — look for entries</b>`
         : `<b>Status: D1-LED ALIGNED (${alignedBias} D1 + H4, W1 NEUTRAL) — follow ${alignedBias} D1 breakout</b>`;
   } else if (h4BreakoutDirection && h4BreakoutDirection !== d1Bias) {
-    sequenceStatus = `<b>Status: CONFLICTING — H4 breakout is ${h4BreakoutDirection}, while D1 is ${d1Bias} / W1 is ${w1Bias} (not confirmed)</b>`;
+    sequenceStatus = `<b>Status: CONFLICTING — H4 breakout is ${h4BreakoutDirection}, while D1 is ${d1Bias} / W1 is ${w1Bias || "NEUTRAL"} (not confirmed)</b>`;
   } else if (h4Confirmed) {
     sequenceStatus = `<b>Status: H4 breakout (${h4BreakoutDirection}) confirmed, waiting for ${d1Bias} alignment</b>`;
   } else if ((d1Bias === "BULLISH" || d1Bias === "BEARISH") && w1Bias === "NEUTRAL") {
