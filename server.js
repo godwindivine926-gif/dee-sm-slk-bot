@@ -996,7 +996,7 @@ function detectWeeklyStoryline(candles) {
   if (latestLow < previousLow && latestClose > previousLow) {
     return {
       status: "DEVELOPING",
-      bias: "BULLISH",
+      bias: "NEUTRAL",
       formation: "PREVIOUS-WEEK-LOW-SWEEP",
       reason: "Previous Weekly Low swept and candle closed above it.",
       key_level: previousLow,
@@ -5144,7 +5144,7 @@ function evaluateLastWeekCloseSetup(w1Candles, d1KeyLevels = []) {
   // Bullish: swept prior weekly low and last week closed above prior weekly low
   if (lastLow < prevLow && lastClose > prevLow) {
     return {
-      bias: "BULLISH",
+      bias: "NEUTRAL",
       reason: `Last W1 swept previous weekly Low and close above (${formatPrice(lastClose)} > ${formatPrice(prevLow)})`,
       weekDate: lastWeek.datetime,
       lastWeek
