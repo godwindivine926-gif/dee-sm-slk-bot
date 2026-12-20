@@ -2995,14 +2995,7 @@ async function buildStorylineReport(rawSymbol) {
     ? detectDailyToH4Ebo(d1Candles, h4Candles)
     : null;
 
-    const w1Bias =
-    effectiveW1Storyline?.bias && effectiveW1Storyline.bias !== "NONE"
-      ? effectiveW1Storyline.bias
-      : "NEUTRAL";
-  
-  const d1Bias = d1Structure?.direction && d1Structure.direction !== "UNCONFIRMED"
-    ? d1Structure.direction
-    : w1Bias;
+    const rawW1Bias = effectiveW1Storyline?.bias && effectiveW1Storyline.bias !== "NONE" ? effectiveW1Storyline.bias : "NEUTRAL";   const d1Bias = d1Structure?.direction && d1Structure.direction !== "UNCONFIRMED" ? d1Structure.direction : rawW1Bias;   const w1Bias = (d1Bias === "BULLISH" || d1Bias === "BEARISH") ? d1Bias : rawW1Bias;
   const h4Bias = h4Structure?.direction && h4Structure.direction !== "UNCONFIRMED"
     ? h4Structure.direction
     : d1Bias;
@@ -6055,6 +6048,7 @@ function startWatchlistMonitor() {
       runScheduledMonitorCycle().catch((err) =>
         console.error("H4 watchlist monitor cycle error:", err.message)
       );
+const mergeWeeklyWithCurrentDaily = typeof mergeWeeklyCandlesWithDailyFallback === "function" ? mergeWeeklyCandlesWithDailyFallback : (w => w);
       const watH=new Date(Date.now()+3600000).getUTCHours();if(watH!==7&&watH!==19&&typeof runDailyScanFollowupRescan!=="undefined"||true){require("./h4_followup").runDailyScanFollowupRescan({isH4WatcherRunning:()=>isH4WatcherRunning,setRunning:v=>{isH4WatcherRunning=v;},getLatestH4CloseUtcSlot,getLastSlot:()=>lastH4WatcherSlot,setLastSlot:v=>{lastH4WatcherSlot=v;},lastDailyScanFollowupState,lastMarketScanState,isWeekendWat,isCryptoWeekendSymbol,h4RealignSentKeys,getMarketCandles,mergeWeeklyWithCurrentDaily:typeof mergeWeeklyWithCurrentDaily==="function"?mergeWeeklyWithCurrentDaily:null,filterCompletedWeeklyCandles:typeof filterCompletedWeeklyCandles==="function"?filterCompletedWeeklyCandles:null,prepareStorylineCandles:typeof prepareStorylineCandles==="function"?prepareStorylineCandles:null,evaluatePairW1D1H4Alignment,getActiveTargetChatIds,sendMessage}).catch(e=>console.warn("[H4 FOLLOWUP]",e&&e.message||e));}
     }
   }, 60 * 1000);
