@@ -2881,12 +2881,8 @@ function findH4BreakAfterTap(h4Candles, _bias, afterTs = null) {
     const close = Number(c.close);
     if (!Number.isFinite(close)) continue;
 
-    const brokenHigh = [...bodyHighs.filter((sw) => sw.index < i).slice(-3)]
-      .reverse()
-      .find((sw) => close > sw.level);
-    const brokenLow = [...bodyLows.filter((sw) => sw.index < i).slice(-3)]
-      .reverse()
-      .find((sw) => close < sw.level);
+    const brokenHigh = allowBull ? [...bodyHighs.filter((sw) => sw.index < i).slice(-3)].reverse().find((sw) => close > sw.level) : null;
+    const brokenLow = allowBear ? [...bodyLows.filter((sw) => sw.index < i).slice(-3)].reverse().find((sw) => close < sw.level) : null;
 
     if (brokenHigh && brokenLow) {
       latestExternal = brokenHigh.index >= brokenLow.index
@@ -2915,12 +2911,8 @@ function findH4BreakAfterTap(h4Candles, _bias, afterTs = null) {
     const close = Number(c.close);
     if (!Number.isFinite(close)) continue;
 
-    const brokenHigh = [...swingHighs.filter((sw) => sw.index < i).slice(-3)]
-      .reverse()
-      .find((sw) => close > sw.level);
-    const brokenLow = [...swingLows.filter((sw) => sw.index < i).slice(-3)]
-      .reverse()
-      .find((sw) => close < sw.level);
+    const brokenHigh = allowBull ? [...swingHighs.filter((sw) => sw.index < i).slice(-3)].reverse().find((sw) => close > sw.level) : null;
+    const brokenLow = allowBear ? [...swingLows.filter((sw) => sw.index < i).slice(-3)].reverse().find((sw) => close < sw.level) : null;
 
     if (brokenHigh && brokenLow) {
       latestInternal = brokenHigh.index >= brokenLow.index
@@ -5306,8 +5298,7 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
     wBias: _effectiveWBias,
     dBias,
     h4Bias,
-    isConsolidation: false,
-    boxRange: "",
+    ...(()=>{const _k=String(activeH4Break?.kind||activeH4Break?.type||"").toUpperCase();const _isInt=_k.includes("INT")||_k.includes("IBO");const _sl=Array.isArray(h4Candles)?h4Candles.slice(-24):[];const _lo=Math.min(..._sl.map(c=>Number(c?.low)).filter(Number.isFinite));const _hi=Math.max(..._sl.map(c=>Number(c?.high)).filter(Number.isFinite));const _dec=Number.isFinite(Number(closePrice))&&Number(closePrice)<10?4:2;return {isConsolidation:_isInt,boxRange:_isInt&&Number.isFinite(_lo)&&Number.isFinite(_hi)?`${_lo.toFixed(_dec)}–${_hi.toFixed(_dec)}`:""};})(),
     justRealigned: Boolean(_effectiveWBias !== "NEUTRAL" && dBias === _effectiveWBias && h4Bias === dBias),
     closePrice,
     closeTimeLabel: formatWatTimestamp()
