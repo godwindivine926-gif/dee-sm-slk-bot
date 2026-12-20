@@ -5208,6 +5208,8 @@ function isBreakInsideLastWeekCandle(latestBreak, lastWeek, d1Candles) {
 
 async function getActiveTargetChatIds() {
   const ids = new Set(knownChatIds);
+  const envChannel = String(process.env.TELEGRAM_CHANNEL_ID || "").trim();
+  if (envChannel) ids.add(envChannel);
 
   if (typeof getAllBroadcastChatIds === "function") {
     try {
