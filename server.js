@@ -2559,7 +2559,7 @@ function evaluateTfStoryline(candles, opts = {}) {
   };
 }
 
-const reportCache = new Map();
+const reportCache = new Map(); function clearReportCache(){reportCache.clear();}
 const REPORT_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 async function getCachedStorylineReport(rawSymbol) {
