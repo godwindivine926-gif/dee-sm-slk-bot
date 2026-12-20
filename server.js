@@ -3364,26 +3364,14 @@ async function runScheduledBotJobs(targetChatId) {
 
   const { weekday, year, month, day, hours24, minutes } = wat;
   const dateKey = `${year}-${month}-${day}`;
+  const isWeekendWatDay = weekday === "Sat" || weekday === "Sun";
 
-  // 1. Sunday 3:00 PM WAT (15:00 - 15:59 WAT): Weekly W1 + D1 market scan
+  // 1. Sunday 3:00 PM WAT: full 37-pair scan disabled (crypto-only on weekends)
   if (weekday === "Sun" && hours24 === 15) {
     const weeklyKey = `weekly-${dateKey}`;
     if (lastWeeklyRunKey !== weeklyKey) {
       lastWeeklyRunKey = weeklyKey;
-      try {
-        if (!isMarketScannerRunning) {
-          await runPacedMarketScan({
-            targetCount: MARKET_SCAN_TARGET_COUNT,
-            paceMs: MARKET_SCAN_PAIR_DELAY_MS,
-            chatIds: targetChatId ? [targetChatId] : null,
-            triggerLabel: "SUNDAY W1+D1 MARKET SCAN",
-            allowWeekend: true
-          });
-        }
-        console.log(`Ran Sunday W1+D1 market scan for ${dateKey} (WAT)`);
-      } catch (err) {
-        console.error("Weekly Sunday job error:", err?.message || err);
-      }
+      console.log(`Skipped Sunday W1+D1 full scan for ${dateKey} (WAT) — crypto-only weekend mode`);
     }
   }
 
@@ -3398,7 +3386,7 @@ async function runScheduledBotJobs(targetChatId) {
             targetCount: MARKET_SCAN_TARGET_COUNT,
             paceMs: MARKET_SCAN_PAIR_DELAY_MS,
             chatIds: null,
-            triggerLabel: "DAILY 0700AM ALIGNED SCAN",
+            triggerLabel: isWeekendWatDay ? "DAILY 0700AM CRYPTO SCAN" : "DAILY 0700AM ALIGNED SCAN",
             allowWeekend: true
           });
         }
@@ -3425,7 +3413,7 @@ void runTargetedH4PullbackCheck(async(sym)=>{const c=await getMarketCandles(sym,
             targetCount: MARKET_SCAN_TARGET_COUNT,
             paceMs: MARKET_SCAN_PAIR_DELAY_MS,
             chatIds: null,
-            triggerLabel: "DAILY 0700PM ALIGNED SCAN",
+            triggerLabel: isWeekendWatDay ? "DAILY 0700PM CRYPTO SCAN" : "DAILY 0700PM ALIGNED SCAN",
             allowWeekend: true
           });
         }
