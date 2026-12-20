@@ -2928,6 +2928,8 @@ function findH4BreakAfterTap(h4Candles, _bias, afterTs = null) {
   return latestInternal || null;
 }
 
+const {updatePostEboConsolidationMonitor,evaluateH4MonitorState}=require("./h4-monitor");
+
 async function buildStorylineReport(rawSymbol) {
   const symbol = normalizeSymbol(rawSymbol || "GBPUSD");
   
