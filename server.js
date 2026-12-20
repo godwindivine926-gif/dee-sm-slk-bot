@@ -5287,7 +5287,7 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
   const activeH4Break = anchoredH4Break || latestAnyH4Break || null;
   const h4AlignedBias =
     activeH4Break?.bias === "BULLISH" || activeH4Break?.bias === "BEARISH"
-      ? h4Break.bias
+      ? activeH4Break.bias
       : h4Structure?.direction === "BULLISH" || h4Structure?.direction === "BEARISH"
         ? h4Structure.direction
         : "NEUTRAL";
