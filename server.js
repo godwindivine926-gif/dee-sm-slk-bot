@@ -2997,7 +2997,7 @@ async function buildStorylineReport(rawSymbol) {
     ? detectDailyToH4Ebo(d1Candles, h4Candles)
     : null;
 
-    const rawW1Bias = effectiveW1Storyline?.bias && effectiveW1Storyline.bias !== "NONE" ? effectiveW1Storyline.bias : "NEUTRAL";   const d1Bias = d1Structure?.direction && d1Structure.direction !== "UNCONFIRMED" ? d1Structure.direction : rawW1Bias;   const w1Bias = (d1Bias === "BULLISH" || d1Bias === "BEARISH") ? d1Bias : rawW1Bias;
+    const rawW1Bias = effectiveW1Storyline?.bias && effectiveW1Storyline.bias !== "NONE" ? effectiveW1Storyline.bias : "NEUTRAL";   const d1Bias = d1Structure?.direction && d1Structure.direction !== "UNCONFIRMED" ? d1Structure.direction : rawW1Bias;   const w1Bias = rawW1Bias;
   const h4Bias = h4Structure?.direction && h4Structure.direction !== "UNCONFIRMED"
     ? h4Structure.direction
     : d1Bias;
