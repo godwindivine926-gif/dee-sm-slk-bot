@@ -5694,6 +5694,7 @@ function evaluateH4BreakoutInDirection(
   const sinceMs = parseBoundMs(sinceTimestamp);
   const minMs = parseBoundMs(minTimestamp);
   const swings = typeof identifySwings === "function" ? identifySwings(h4Candles) : [];
+  let latestBreak = null;
 
   for (let idx = 2; idx < h4Candles.length; idx++) {
     const candle = h4Candles[idx];
@@ -5723,7 +5724,7 @@ function evaluateH4BreakoutInDirection(
         : (recentCandleHighs.length ? Math.max(...recentCandleHighs) : NaN);
 
       if (Number.isFinite(targetHigh) && close > targetHigh) {
-        return {
+        latestBreak = {
           bias: "BULLISH",
           confirmed: true,
           brokenLevel: targetHigh,
@@ -5750,7 +5751,7 @@ function evaluateH4BreakoutInDirection(
         : (recentCandleLows.length ? Math.min(...recentCandleLows) : NaN);
 
       if (Number.isFinite(targetLow) && close < targetLow) {
-        return {
+        latestBreak = {
           bias: "BEARISH",
           confirmed: true,
           brokenLevel: targetLow,
