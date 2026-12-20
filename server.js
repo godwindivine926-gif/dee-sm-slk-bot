@@ -5284,7 +5284,7 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
     (!Number.isFinite(breakTs) || !Number.isFinite(tapTs) || tapTs >= breakTs);
 
   const pickLatestBreak = (a, b) => {     if (!a) return b || null;     if (!b) return a;     const ta = a.datetime ? toTimestampMs(a.datetime, false) : NaN;     const tb = b.datetime ? toTimestampMs(b.datetime, false) : NaN;     if (Number.isFinite(ta) && Number.isFinite(tb)) return tb > ta ? b : a;     return b;   };   const recentBullBreak = evaluateH4BreakoutInDirection(h4Candles, "BULLISH");   const recentBearBreak = evaluateH4BreakoutInDirection(h4Candles, "BEARISH");   const latestAnyH4Break = pickLatestBreak(recentBullBreak, recentBearBreak);    const anchoredH4Break =     d1BreakBias !== "NEUTRAL"       ? findH4BreakAfterTap(h4Candles, d1BreakBias, Number.isFinite(tapTs) ? tapTs : breakTs) ||         evaluateH4BreakoutInDirection(h4Candles, d1BreakBias, d1Break?.datetime) ||         evaluateH4BreakoutInDirection(h4Candles, d1BreakBias === "BULLISH" ? "BEARISH" : "BULLISH", d1Break?.datetime)       : null;   const breakTsOf = b => (b && b.datetime ? toTimestampMs(b.datetime, false) : NaN);   const anchoredMs = breakTsOf(anchoredH4Break);   const latestMs = breakTsOf(latestAnyH4Break);   const h4Structure = h4Candles.length >= 5 ? detectH4Structure(h4Candles) : null;
-  const activeH4Break = anchoredH4Break || latestAnyH4Break || null;
+  const activeH4Break = (Number.isFinite(anchoredMs) && Number.isFinite(latestMs)) ? (latestMs > anchoredMs ? latestAnyH4Break : anchoredH4Break) : (latestAnyH4Break || anchoredH4Break || null);
   const h4AlignedBias =
     activeH4Break?.bias === "BULLISH" || activeH4Break?.bias === "BEARISH"
       ? activeH4Break.bias
