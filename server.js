@@ -908,7 +908,8 @@ function mergeWeeklyCandlesWithDailyFallback(w1Candles = [], d1Candles = []) {
   );
 }
 
-function filterCompletedH4Candles(rawCandles) {
+function filterCompletedH4Candles(rawCandles, options = {}) {
+  const allowWeekend = Boolean(options && options.allowWeekend);
   // Compare against true UTC now so H4 candle cutoffs aren't shifted by +1h
   const nowUtcIsoPrefix = new Date().toISOString().replace("T", " ").slice(0, 16);
 
@@ -919,7 +920,7 @@ function filterCompletedH4Candles(rawCandles) {
       const dtStr = String(candle.datetime).trim();
       const datePart = dtStr.slice(0, 10);
       const day = new Date(`${datePart}T00:00:00Z`).getUTCDay();
-      if (day === 0 || day === 6) return false;
+      if (!allowWeekend && (day === 0 || day === 6)) return false;
 
       const comparable = dtStr.replace("T", " ").slice(0, 16);
       // Twelve Data timestamps are in UTC; only keep candles that have finished
@@ -2943,7 +2944,7 @@ async function buildStorylineReport(rawSymbol) {
   const rawH4 = await getMarketCandles(symbol, "4h", 150);
 
     const d1Candles = filterCompletedDailyCandles(rawD1).candles;
-  const h4Candles = filterCompletedH4Candles(rawH4);
+  const h4Candles = filterCompletedH4Candles(rawH4, { allowWeekend: typeof isCryptoWeekendSymbol === "function" ? isCryptoWeekendSymbol(symbol) : false });
   const mergedW1 = mergeWeeklyCandlesWithDailyFallback(
     filterCompletedWeeklyCandles(rawW1).candles,
     d1Candles
@@ -5300,14 +5301,7 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
     Boolean(tapCandidate) &&
     (!Number.isFinite(breakTs) || !Number.isFinite(tapTs) || tapTs >= breakTs);
 
-  const h4Break =
-    d1BreakBias !== "NEUTRAL"
-      ? findH4BreakAfterTap(h4Candles, d1BreakBias, Number.isFinite(tapTs) ? tapTs : breakTs) ||
-        evaluateH4BreakoutInDirection(h4Candles, d1BreakBias, d1Break?.datetime) ||
-        evaluateH4BreakoutInDirection(h4Candles, d1BreakBias === "BULLISH" ? "BEARISH" : "BULLISH", d1Break?.datetime)
-      : null;
-
-  const h4Structure = h4Candles.length >= 5 ? detectH4Structure(h4Candles) : null;
+  const pickLatestBreak = (a, b) => {     if (!a) return b || null;     if (!b) return a;     const ta = a.datetime ? toTimestampMs(a.datetime, false) : NaN;     const tb = b.datetime ? toTimestampMs(b.datetime, false) : NaN;     if (Number.isFinite(ta) && Number.isFinite(tb)) return tb > ta ? b : a;     return b;   };   const recentBullBreak = evaluateH4BreakoutInDirection(h4Candles, "BULLISH");   const recentBearBreak = evaluateH4BreakoutInDirection(h4Candles, "BEARISH");   const latestAnyH4Break = pickLatestBreak(recentBullBreak, recentBearBreak);    const h4Break =     (d1BreakBias !== "NEUTRAL"       ? findH4BreakAfterTap(h4Candles, d1BreakBias, Number.isFinite(tapTs) ? tapTs : breakTs) ||         evaluateH4BreakoutInDirection(h4Candles, d1BreakBias, d1Break?.datetime) ||         evaluateH4BreakoutInDirection(h4Candles, d1BreakBias === "BULLISH" ? "BEARISH" : "BULLISH", d1Break?.datetime)       : null) || latestAnyH4Break;    const h4Structure = h4Candles.length >= 5 ? detectH4Structure(h4Candles) : null;
   const h4AlignedBias =
     h4Break?.bias === "BULLISH" || h4Break?.bias === "BEARISH"
       ? h4Break.bias
