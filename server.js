@@ -430,6 +430,8 @@ function normalizeSymbol(input) {
     return `${base}/USD`;
   }
 
+  if (/^[A-Z]{3,5}USD$/.test(symbol)) { return symbol.slice(0,-3) + "/USD"; }
+
   if (/^[A-Z]{6}$/.test(symbol)) {
     symbol = `${symbol.slice(0, 3)}/${symbol.slice(3)}`;
   }
