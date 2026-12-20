@@ -313,7 +313,7 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
       bucket = "CONSOLIDATION";
       bias = dBias !== "NEUTRAL" ? dBias : wBias;
       const boxText = boxRange ? ` box ${boxRange}` : "";
-      consolidations.push(`${symbol} (W${wArrow} D${dArrow})${boxText}`);
+      const intTag=(item&&(item.h4InternalTag||(item.h4BreakKind==="INTERNAL_BO"&&item.h4BreakBias?`${item.h4BreakBias} INT BO — wait for external BO to confirm bias`:"")))||""; consolidations.push(`${symbol} (W${wArrow} D${dArrow})${boxText}${intTag?` [${intTag}]`:""}`);
     } else if (isBearAligned) {
       bucket = "ALIGNED";
       bias = "BEARISH";
@@ -5297,8 +5297,9 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
     (!Number.isFinite(breakTs) || !Number.isFinite(tapTs) || tapTs >= breakTs);
 
   const pickLatestBreak = (a, b) => {     if (!a) return b || null;     if (!b) return a;     const ta = a.datetime ? toTimestampMs(a.datetime, false) : NaN;     const tb = b.datetime ? toTimestampMs(b.datetime, false) : NaN;     if (Number.isFinite(ta) && Number.isFinite(tb)) return tb > ta ? b : a;     return b;   };   const recentBullBreak = evaluateH4BreakoutInDirection(h4Candles, "BULLISH");   const recentBearBreak = evaluateH4BreakoutInDirection(h4Candles, "BEARISH");   const latestAnyH4Break = pickLatestBreak(recentBullBreak, recentBearBreak);    const anchoredH4Break =     d1BreakBias !== "NEUTRAL"       ? findH4BreakAfterTap(h4Candles, d1BreakBias, Number.isFinite(tapTs) ? tapTs : breakTs) ||         evaluateH4BreakoutInDirection(h4Candles, d1BreakBias, d1Break?.datetime) ||         evaluateH4BreakoutInDirection(h4Candles, d1BreakBias === "BULLISH" ? "BEARISH" : "BULLISH", d1Break?.datetime)       : null;   const breakTsOf = b => (b && b.datetime ? toTimestampMs(b.datetime, false) : NaN);   const anchoredMs = breakTsOf(anchoredH4Break);   const latestMs = breakTsOf(latestAnyH4Break);   const h4Structure = h4Candles.length >= 5 ? detectH4Structure(h4Candles) : null;
+  const activeH4Break = anchoredH4Break || latestAnyH4Break || null;
   const h4AlignedBias =
-    h4Break?.bias === "BULLISH" || h4Break?.bias === "BEARISH"
+    activeH4Break?.bias === "BULLISH" || activeH4Break?.bias === "BEARISH"
       ? h4Break.bias
       : h4Structure?.direction === "BULLISH" || h4Structure?.direction === "BEARISH"
         ? h4Structure.direction
@@ -5307,7 +5308,7 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
   const d1BullState = evaluateTfStoryline(d1Candles, { bias: "BULLISH", keyLevels: d1Structure?.keyLevels || [] });   const d1BearState = evaluateTfStoryline(d1Candles, { bias: "BEARISH", keyLevels: d1Structure?.keyLevels || [] });   const tagBreak = (br, bias) => br ? { ...br, bias } : null;   const d1BullBreak = tagBreak(d1BullState?.latestBreak, "BULLISH");   const d1BearBreak = tagBreak(d1BearState?.latestBreak, "BEARISH");   const latestD1Break = pickLatestBreak(d1BullBreak, d1BearBreak) || (d1Break ? { ...d1Break, bias: d1Break.bias || d1BreakBias } : null);   const dBias =     latestD1Break?.bias === "BULLISH" || latestD1Break?.bias === "BEARISH"       ? latestD1Break.bias       : d1Dir;    const h4Bias = h4AlignedBias;
 
   const closePrice =
-    h4Break?.close ?? d1Break?.close ?? d1Candles[d1Candles.length - 1]?.close ?? null;
+    activeH4Break?.close ?? d1Break?.close ?? d1Candles[d1Candles.length - 1]?.close ?? null;
 
   const _d1BreakBias =
     d1Break && (d1Break.bias === "BULLISH" || d1Break.bias === "BEARISH")
@@ -5323,7 +5324,12 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
     justRealigned: Boolean(_effectiveWBias !== "NEUTRAL" && dBias === _effectiveWBias && h4Bias === dBias),
     closePrice,
     closeTimeLabel: formatWatTimestamp()
-  };
+,
+    d1BreakoutRetested: Boolean(hasD1TapAfterBreak),
+    d1BreakBias,
+    h4BreakKind: (()=>{const k=String(activeH4Break?.kind||activeH4Break?.type||"").toUpperCase();return k.includes("EXT")||k.includes("EBO")?"EXTERNAL_BO":(k.includes("INT")||k.includes("IBO")?"INTERNAL_BO":"NONE");})(),
+    h4BreakBias: (activeH4Break?.bias==="BULLISH"||activeH4Break?.bias==="BEARISH")?activeH4Break.bias:null,
+    h4InternalTag: (()=>{const k=String(activeH4Break?.kind||activeH4Break?.type||"").toUpperCase();const b=(activeH4Break?.bias==="BULLISH"||activeH4Break?.bias==="BEARISH")?activeH4Break.bias:null;return (k.includes("INT")||k.includes("IBO"))&&b?b+" INT BO — wait for external BO to confirm bias":"";})()  };
 }
 
 async function runDailyAlignedScan({
