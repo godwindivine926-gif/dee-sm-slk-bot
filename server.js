@@ -2881,6 +2881,9 @@ function findH4BreakAfterTap(h4Candles, _bias, afterTs = null) {
     const close = Number(c.close);
     if (!Number.isFinite(close)) continue;
 
+    const _dir = String(typeof bias !== "undefined" ? bias : (typeof direction !== "undefined" ? direction : "")).toUpperCase();
+    const allowBull = _dir === "BEARISH" ? false : true;
+    const allowBear = _dir === "BULLISH" ? false : true;
     const brokenHigh = allowBull ? [...bodyHighs.filter((sw) => sw.index < i).slice(-3)].reverse().find((sw) => close > sw.level) : null;
     const brokenLow = allowBear ? [...bodyLows.filter((sw) => sw.index < i).slice(-3)].reverse().find((sw) => close < sw.level) : null;
 
