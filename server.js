@@ -5758,7 +5758,7 @@ function evaluateH4BreakoutInDirection(
     }
   }
 
-  return null;
+  return latestBreak;
 }
 
 function evaluateH4BreakoutConfirmation(h4Candles, dailySummarySetup) {
