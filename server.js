@@ -5203,7 +5203,13 @@ function isBreakInsideLastWeekCandle(latestBreak, lastWeek, d1Candles) {
   return Array.isArray(d1Candles) && d1Candles.length >= 2;
                  }
 
-async function getActiveTargetChatIds() {
+function resolveReportRecipients(existingIds = []) {
+  const reportIds = String(process.env.TELEGRAM_REPORT_CHAT_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const reportOnly = String(process.env.TELEGRAM_REPORT_ONLY || "").toLowerCase() === "true";
+  if (reportOnly && reportIds.length > 0) return [...new Set(reportIds)];
+  return [...new Set([...(Array.isArray(existingIds) ? existingIds : []), ...reportIds])];
+}
+async function __origGetActiveTargetChatIds() {
   const ids = new Set(knownChatIds);
   const envChannel = String(process.env.TELEGRAM_CHANNEL_ID || "").trim();
   if (envChannel) ids.add(envChannel);
@@ -5241,6 +5247,11 @@ async function getActiveTargetChatIds() {
 
 const lastMarketScanState = {}
 const lastDailyScanFollowupState = { headerLabel: "", items: [], bySymbol: new Map() };
+
+async function getActiveTargetChatIds(...args) {
+  const base = await __origGetActiveTargetChatIds(...args);
+  return resolveReportRecipients(base);
+}
 
 function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
   const d1Structure = detectDailyStructure(d1Candles);
