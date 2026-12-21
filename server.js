@@ -5383,6 +5383,7 @@ async function runDailyAlignedScan({
           const h4Monitor = evaluateH4MonitorState({ symbol, dailyBias: evaluated.dBias || evaluated.wBias || "NEUTRAL", activeH4Break: evaluated.activeH4Break || evaluated.h4Break || (evaluated.h4BreakBias ? { kind: evaluated.h4BreakKind || "EXTERNAL_BO", bias: evaluated.h4BreakBias, close: evaluated.closePrice, datetime: evaluated.closeTimeLabel } : null), h4Candles, closePrice: evaluated.closePrice ?? h4Candles?.[h4Candles.length-1]?.close, isPullback: Boolean(evaluated.isPullback || evaluated.pullback), invalidated: Boolean(evaluated.invalidated) });
           if (h4Monitor.shouldNotifyWatch || h4Monitor.shouldNotifyPromote) { const msg = h4Monitor.shouldNotifyPromote ? "🚀 <b>ALIGNED PAIRS</b> — "+symbol+" ("+h4Monitor.monitorState+")" : "📦 <b>4H EBO WATCH</b> — "+symbol+" box "+h4Monitor.boxLow+"–"+h4Monitor.boxHigh; for (const id of recipients) { try { await sendMessage(id, msg); } catch (e) { console.warn("[H4 MON SEND]", id, e && e.message || e); } } }
           scanItems.push({ symbol, ...evaluated, h4Monitor, isConsolidation: h4Monitor.monitorState === "CONSOLIDATION_WAIT" ? true : evaluated.isConsolidation, justRealigned: h4Monitor.allowSignal ? evaluated.justRealigned : false });
+          if (h4Monitor.monitorState === "PULLBACK_WAIT" || h4Monitor.monitorState === "CONSOLIDATION_WAIT" || evaluated.isConsolidation || evaluated.isPullback) { saveScanH4Candidates([...scanH4Candidates.filter(x=>x.symbol!==symbol), { symbol, wBias: evaluated.wBias, dBias: evaluated.dBias, state: h4Monitor.monitorState, updatedAt: Date.now() }]); }
           console.log(`[DAILY SCAN] (${checkedCount}/${targetCount}) ${symbol} -> W1:${evaluated.wBias || "?"} D1:${evaluated.dBias || "?"} H4:${evaluated.h4Bias || "?"} realigned:${Boolean(evaluated.justRealigned)}`);
         }
       } catch (err) {
@@ -6070,6 +6071,14 @@ const h4PullbackWatchlist = new Map();
 const h4RealignSentKeys = new Set();
 let lastH4WatcherSlot = "";
 let isH4WatcherRunning = false;
+
+
+const SCAN_H4_STATE_FILE = require("path").join(__dirname, "data", "ebo-monitor.json");
+let scanH4Candidates = [];
+function saveScanH4Candidates(list) {
+  scanH4Candidates = Array.isArray(list) ? list : [];
+  try { const cur = fs.existsSync(SCAN_H4_STATE_FILE) ? JSON.parse(fs.readFileSync(SCAN_H4_STATE_FILE, "utf8")) : {}; cur.scanCandidates = scanH4Candidates; fs.mkdirSync(require("path").dirname(SCAN_H4_STATE_FILE), { recursive: true }); fs.writeFileSync(SCAN_H4_STATE_FILE, JSON.stringify(cur, null, 2)); } catch (e) { console.warn("[H4 SCAN SAVE]", e && e.message || e); }
+}
 
 function recordPullbackWatchlist(items, label = "scan") {   if (!Array.isArray(items)) return;   let tracked = 0;   for (const item of items) {     const sym = item?.symbol || item?.pair;     if (!sym) continue;     const w1 = String(item?.wBias ?? item?.w1 ?? item?.weeklyBias ?? "").toUpperCase();     const d1 = String(item?.dBias ?? item?.d1 ?? item?.dailyBias ?? "").toUpperCase();     const h4 = String(item?.h4Bias ?? item?.h4 ?? "").toUpperCase();     const wdAligned = (w1 === "BULLISH" && d1 === "BULLISH") || (w1 === "BEARISH" && d1 === "BEARISH");     const isPullback = wdAligned && h4 !== w1;     if (isPullback) {       h4PullbackWatchlist.set(sym, { symbol: sym, bias: w1, dBias: w1, w1, d1, recordedAt: Date.now(), source: label });       tracked++;     } else {       h4PullbackWatchlist.delete(sym);     }   }   console.log(`[H4 WATCH] Tracked ${tracked} pullback pairs from ${label} (memory only).`); }
 function getLatestH4CloseUtcSlot(now=new Date()){const h=now.getUTCHours(),m=now.getUTCMinutes(),slot=Math.floor(h/4)*4;if(h!==slot||m<5||m>25)return null;const iso=now.toISOString().slice(0,10),hh=String(slot).padStart(2,"0");return{key:iso+"T"+hh+":00Z",label:iso+" "+hh+":00 UTC"};}
