@@ -5342,7 +5342,6 @@ async function runDailyAlignedScan({
 
   console.log("[DAILY SCAN] Started:", triggerLabel, { targetCount, paceMs, allowWeekend });
     if (typeof scanH4Candidates !== "undefined") { scanH4Candidates = []; }
-    if (typeof scanH4Candidates !== "undefined") { scanH4Candidates = []; }
 
   try {
     const recipients = Array.isArray(chatIds) && chatIds.length > 0
@@ -5402,6 +5401,8 @@ async function runDailyAlignedScan({
     lastDailyScanFollowupState.items = scanItems.filter((it) => { const prev = lastMarketScanState[it.symbol]; return prev && (prev.bucket === "PULLBACK" || prev.bucket === "NOT_ALIGNED"); }).map((it) => ({ ...it, bucket: lastMarketScanState[it.symbol].bucket }));
     lastDailyScanFollowupState.bySymbol = new Map(lastDailyScanFollowupState.items.map((it) => [it.symbol, it]));
     const reportChunks = splitTelegramReport(compiledReport);
+      const scanCandidates = scanItems.filter((it) => !it.signal && !it.side && (it.isPullback || it.pullback || it.isConsolidation || it.h4Monitor?.monitorState === "PULLBACK_WAIT" || it.h4Monitor?.monitorState === "CONSOLIDATION_WAIT")).map((it) => ({ symbol: it.symbol, wBias: it.wBias, dBias: it.dBias, state: it.h4Monitor?.monitorState || (it.isConsolidation ? "CONSOLIDATION_WAIT" : "PULLBACK_WAIT"), scanAt: Date.now() }));
+      saveScanH4Candidates(scanCandidates);
     recordPullbackWatchlist(scanItems, headerLabel);
 
     console.log("[DAILY SCAN] Sending report to recipients:", recipients, "chunks:", reportChunks.length);
