@@ -5341,6 +5341,8 @@ async function runDailyAlignedScan({
   const scanItems = [];
 
   console.log("[DAILY SCAN] Started:", triggerLabel, { targetCount, paceMs, allowWeekend });
+    if (typeof scanH4Candidates !== "undefined") { scanH4Candidates = []; }
+    if (typeof scanH4Candidates !== "undefined") { scanH4Candidates = []; }
 
   try {
     const recipients = Array.isArray(chatIds) && chatIds.length > 0
@@ -5383,7 +5385,6 @@ async function runDailyAlignedScan({
           const h4Monitor = evaluateH4MonitorState({ symbol, dailyBias: evaluated.dBias || evaluated.wBias || "NEUTRAL", activeH4Break: evaluated.activeH4Break || evaluated.h4Break || (evaluated.h4BreakBias ? { kind: evaluated.h4BreakKind || "EXTERNAL_BO", bias: evaluated.h4BreakBias, close: evaluated.closePrice, datetime: evaluated.closeTimeLabel } : null), h4Candles, closePrice: evaluated.closePrice ?? h4Candles?.[h4Candles.length-1]?.close, isPullback: Boolean(evaluated.isPullback || evaluated.pullback), invalidated: Boolean(evaluated.invalidated) });
           if (h4Monitor.shouldNotifyWatch || h4Monitor.shouldNotifyPromote) { const msg = h4Monitor.shouldNotifyPromote ? "🚀 <b>ALIGNED PAIRS</b> — "+symbol+" ("+h4Monitor.monitorState+")" : "📦 <b>4H EBO WATCH</b> — "+symbol+" box "+h4Monitor.boxLow+"–"+h4Monitor.boxHigh; for (const id of recipients) { try { await sendMessage(id, msg); } catch (e) { console.warn("[H4 MON SEND]", id, e && e.message || e); } } }
           scanItems.push({ symbol, ...evaluated, h4Monitor, isConsolidation: h4Monitor.monitorState === "CONSOLIDATION_WAIT" ? true : evaluated.isConsolidation, justRealigned: h4Monitor.allowSignal ? evaluated.justRealigned : false });
-          if (h4Monitor.monitorState === "PULLBACK_WAIT" || h4Monitor.monitorState === "CONSOLIDATION_WAIT" || evaluated.isConsolidation || evaluated.isPullback) { saveScanH4Candidates([...scanH4Candidates.filter(x=>x.symbol!==symbol), { symbol, wBias: evaluated.wBias, dBias: evaluated.dBias, state: h4Monitor.monitorState, updatedAt: Date.now() }]); }
           console.log(`[DAILY SCAN] (${checkedCount}/${targetCount}) ${symbol} -> W1:${evaluated.wBias || "?"} D1:${evaluated.dBias || "?"} H4:${evaluated.h4Bias || "?"} realigned:${Boolean(evaluated.justRealigned)}`);
         }
       } catch (err) {
