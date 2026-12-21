@@ -5381,7 +5381,7 @@ async function runDailyAlignedScan({
           checkedCount += 1;
           const evaluated = evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles);
           const h4Monitor = evaluateH4MonitorState({ symbol, dailyBias: evaluated.dBias || evaluated.wBias || "NEUTRAL", activeH4Break: evaluated.activeH4Break || evaluated.h4Break || null, h4Candles, closePrice: evaluated.closePrice ?? h4Candles?.[h4Candles.length-1]?.close, isPullback: Boolean(evaluated.isPullback || evaluated.pullback), invalidated: Boolean(evaluated.invalidated) });
-          if (h4Monitor.shouldNotifyWatch || h4Monitor.shouldNotifyPromote) { const msg = h4Monitor.shouldNotifyPromote ? "🚀 <b>ALIGNED PAIRS</b> — "+symbol+" ("+h4Monitor.monitorState+")" : "📦 <b>4H EBO WATCH</b> — "+symbol+" box "+h4Monitor.boxLow+"–"+h4Monitor.boxHigh; for (const id of recipients) { try { await sendMessage(id, msg); } catch {} } }
+          if (h4Monitor.shouldNotifyWatch || h4Monitor.shouldNotifyPromote) { const msg = h4Monitor.shouldNotifyPromote ? "🚀 <b>ALIGNED PAIRS</b> — "+symbol+" ("+h4Monitor.monitorState+")" : "📦 <b>4H EBO WATCH</b> — "+symbol+" box "+h4Monitor.boxLow+"–"+h4Monitor.boxHigh; for (const id of recipients) { try { await sendMessage(id, msg); } catch (e) { console.warn("[H4 MON SEND]", id, e && e.message || e); } } }
           scanItems.push({ symbol, ...evaluated, h4Monitor, isConsolidation: h4Monitor.monitorState === "CONSOLIDATION_WAIT" ? true : evaluated.isConsolidation, justRealigned: h4Monitor.allowSignal ? evaluated.justRealigned : false });
           console.log(`[DAILY SCAN] (${checkedCount}/${targetCount}) ${symbol} -> W1:${evaluated.wBias || "?"} D1:${evaluated.dBias || "?"} H4:${evaluated.h4Bias || "?"} realigned:${Boolean(evaluated.justRealigned)}`);
         }
@@ -5682,7 +5682,7 @@ function evaluateH4BreakoutInDirection(
   minTimestamp = null
 ) {
   if (!Array.isArray(h4Candles) || h4Candles.length < 3) return null;
-  if (bias !== "BULLISH" && bias !== "BEARISH") return null;
+  if (bias !== "BULLISH" && bias !== "BEARISH") return latestBreak;
 
   const parseBoundMs = (val) => {
     if (val === null || val === undefined || val === "") return NaN;
