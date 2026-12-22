@@ -272,6 +272,22 @@ function labelForState(bucket, bias) {
 }
 
  function detectRecentH4Breakout(h4Candles, htfBias, lookback = 6) {   if (!Array.isArray(h4Candles) || h4Candles.length < lookback + 2) return null;   const closed = h4Candles.slice(0, -1);   const latest = closed[closed.length - 1];   const windowCandles = closed.slice(-(lookback + 1), -1);   const closePrice = Number(latest?.close);   if (!Number.isFinite(closePrice)) return null;    if (htfBias === "BEARISH") {     const swingLow = Math.min(...windowCandles.map(c => Number(c.low)).filter(Number.isFinite));     if (Number.isFinite(swingLow) && closePrice < swingLow) {       return { direction: "BEARISH", level: swingLow, closePrice, time: latest.datetime || latest.date || "" };     }   } else if (htfBias === "BULLISH") {     const swingHigh = Math.max(...windowCandles.map(c => Number(c.high)).filter(Number.isFinite));     if (Number.isFinite(swingHigh) && closePrice > swingHigh) {       return { direction: "BULLISH", level: swingHigh, closePrice, time: latest.datetime || latest.date || "" };     }   }   return null; } 
+function isWeekendWat(d = new Date()) {
+  const w = new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Lagos", weekday: "short" }).format(d);
+  return w === "Sat" || w === "Sun";
+}
+function isCryptoSymbol(sym) {
+  const u = String(sym || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return /^(BTC|ETH|SOL|XRP|ADA|DOT|LINK|AVAX|DOGE|BNB|LTC|XLM|TRX|SUI|NEAR|ATOM)/.test(u) || u.endsWith("USDT") || u.endsWith("USDC");
+}
+function formatH4CloseHeaderWat(d = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Lagos", weekday: "short", year: "numeric", month: "short", day: "2-digit",
+    hour: "numeric", minute: "2-digit", hour12: true
+  }).formatToParts(d);
+  const get = (t) => parts.find((p) => p.type === t)?.value || "";
+  return `H4 close ${get("hour")}:${get("minute").padStart(2, "0")} ${get("dayPeriod").toUpperCase()} WAT (${get("weekday")} ${get("day")} ${get("month")})`;
+}
 function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLabel = "") {
   const alignedSells = [];
   const alignedBuys = [];
@@ -4436,6 +4452,7 @@ app.get("/test-h4-ebo", async (req, res) => {
 const H4_CLOSE_HOURS_UTC = new Set([0, 4, 8, 12, 16, 20]);
 const H4_RUN_MINUTE_UTC = 2; // 2 mins past each H4 UTC close (01:02, 05:02, 09:02, 13:02, 17:02, 21:02 WAT)
 let lastH4WatchlistSlotRun = "";
+let lastH4ScanSlotRun = "";
 
 function getCurrentH4CloseSlot(now = new Date()) {
   const hour = now.getUTCHours();
@@ -5382,7 +5399,7 @@ async function runDailyAlignedScan({
           checkedCount += 1;
           const evaluated = evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles);
           const h4Monitor = evaluateH4MonitorState({ symbol, dailyBias: evaluated.dBias || evaluated.wBias || "NEUTRAL", activeH4Break: evaluated.activeH4Break || evaluated.h4Break || (evaluated.h4BreakBias ? { kind: evaluated.h4BreakKind || "EXTERNAL_BO", bias: evaluated.h4BreakBias, close: evaluated.closePrice, datetime: evaluated.closeTimeLabel } : null), h4Candles, closePrice: evaluated.closePrice ?? h4Candles?.[h4Candles.length-1]?.close, isPullback: Boolean(evaluated.isPullback || evaluated.pullback), invalidated: Boolean(evaluated.invalidated) });
-          if (h4Monitor.shouldNotifyWatch || h4Monitor.shouldNotifyPromote) { const msg = h4Monitor.shouldNotifyPromote ? "🚀 <b>ALIGNED PAIRS</b> — "+symbol+" ("+h4Monitor.monitorState+")" : "📦 <b>4H EBO WATCH</b> — "+symbol+" box "+h4Monitor.boxLow+"–"+h4Monitor.boxHigh; for (const id of recipients) { try { await sendMessage(id, msg); } catch (e) { console.warn("[H4 MON SEND]", id, e && e.message || e); } } }
+          if (false && (h4Monitor.shouldNotifyWatch || h4Monitor.shouldNotifyPromote)) {}
           scanItems.push({ symbol, ...evaluated, h4Monitor, isConsolidation: h4Monitor.monitorState === "CONSOLIDATION_WAIT" ? true : evaluated.isConsolidation, justRealigned: h4Monitor.allowSignal ? evaluated.justRealigned : false });
           console.log(`[DAILY SCAN] (${checkedCount}/${targetCount}) ${symbol} -> W1:${evaluated.wBias || "?"} D1:${evaluated.dBias || "?"} H4:${evaluated.h4Bias || "?"} realigned:${Boolean(evaluated.justRealigned)}`);
         }
@@ -5395,7 +5412,7 @@ async function runDailyAlignedScan({
       }
     }
 
-    const headerLabel = `${triggerLabel} · ${formatWatTimestamp()}`;
+    const headerLabel = typeof formatH4CloseHeaderWat === "function" ? formatH4CloseHeaderWat() : `${triggerLabel} · ${formatWatTimestamp()}`;
     const compiledReport = buildConsolidatedScanReport(scanItems, lastMarketScanState, headerLabel);
     lastDailyScanFollowupState.headerLabel = headerLabel;
     lastDailyScanFollowupState.items = scanItems.filter((it) => { const prev = lastMarketScanState[it.symbol]; return prev && (prev.bucket === "PULLBACK" || prev.bucket === "NOT_ALIGNED"); }).map((it) => ({ ...it, bucket: lastMarketScanState[it.symbol].bucket }));
@@ -5403,7 +5420,7 @@ async function runDailyAlignedScan({
     const reportChunks = splitTelegramReport(compiledReport);
       const scanCandidates = scanItems.filter((it) => !it.signal && !it.side && (it.isPullback || it.pullback || it.isConsolidation || it.h4Monitor?.monitorState === "PULLBACK_WAIT" || it.h4Monitor?.monitorState === "CONSOLIDATION_WAIT")).map((it) => ({ symbol: it.symbol, wBias: it.wBias, dBias: it.dBias, state: it.h4Monitor?.monitorState || (it.isConsolidation ? "CONSOLIDATION_WAIT" : "PULLBACK_WAIT"), scanAt: Date.now() }));
       saveScanH4Candidates(scanCandidates);
-    recordPullbackWatchlist(scanItems, headerLabel);
+    void (false && scanItems, headerLabel);
 
     console.log("[DAILY SCAN] Sending report to recipients:", recipients, "chunks:", reportChunks.length);
     for (const chatId of recipients) {
@@ -5525,10 +5542,10 @@ async function runPacedMarketScan({
       }
     }
 
-    const headerLabel = `${triggerLabel} · ${formatWatTimestamp()}`;
+    const headerLabel = typeof formatH4CloseHeaderWat === "function" ? formatH4CloseHeaderWat() : `${triggerLabel} · ${formatWatTimestamp()}`;
     const compiledReport = buildConsolidatedScanReport(scanItems, lastMarketScanState, headerLabel);
     const reportChunks = splitTelegramReport(compiledReport);
-    recordPullbackWatchlist(scanItems, headerLabel);
+    void (false && scanItems, headerLabel);
 
     for (const chatId of recipients) {
       for (let c = 0; c < reportChunks.length; c++) {
@@ -6033,6 +6050,20 @@ async function runScheduledMonitorCycle() {
 }
       
 function startWatchlistMonitor() {
+    // Unified full-market scan at every 4H close (crypto-only on weekends via daily scan)
+    setInterval(() => {
+      const h4ScanSlot = typeof getCurrentH4CloseSlot === "function" ? getCurrentH4CloseSlot() : "";
+      if (h4ScanSlot && h4ScanSlot !== lastH4ScanSlotRun && typeof runPacedMarketScan === "function") {
+        lastH4ScanSlotRun = h4ScanSlot;
+        runPacedMarketScan({
+          targetCount: MARKET_SCAN_TARGET_COUNT,
+          paceMs: typeof MARKET_SCAN_PAIR_DELAY_MS !== "undefined" ? MARKET_SCAN_PAIR_DELAY_MS : 2500,
+          triggerLabel: "H4 CLOSE SCAN",
+          allowWeekend: true
+        }).catch((err) => console.error("[H4 CLOSE SCAN] Error:", err?.message || err));
+      }
+    }, 60 * 1000);
+
   setTimeout(() => {
     runScheduledMonitorCycle().catch(err =>
       console.error("Initial monitor cycle error:", err.message)
@@ -6046,17 +6077,7 @@ function startWatchlistMonitor() {
     );
   }, 60 * 1000);
 
-  setInterval(() => {
-    const h4Slot = getCurrentH4CloseSlot();
-    if (h4Slot && h4Slot !== lastH4WatchlistSlotRun) {
-      lastH4WatchlistSlotRun = h4Slot;
-      runScheduledMonitorCycle().catch((err) =>
-        console.error("H4 watchlist monitor cycle error:", err.message)
-      );
-const mergeWeeklyWithCurrentDaily = typeof mergeWeeklyCandlesWithDailyFallback === "function" ? mergeWeeklyCandlesWithDailyFallback : (w => w);
-      const watH=new Date(Date.now()+3600000).getUTCHours();if(watH!==7&&watH!==19&&typeof runDailyScanFollowupRescan!=="undefined"||true){require("./h4_followup").runDailyScanFollowupRescan({isH4WatcherRunning:()=>isH4WatcherRunning,setRunning:v=>{isH4WatcherRunning=v;},getLatestH4CloseUtcSlot,getLastSlot:()=>lastH4WatcherSlot,setLastSlot:v=>{lastH4WatcherSlot=v;},lastDailyScanFollowupState,lastMarketScanState,isWeekendWat,isCryptoWeekendSymbol,h4RealignSentKeys,getMarketCandles,mergeWeeklyWithCurrentDaily:typeof mergeWeeklyWithCurrentDaily==="function"?mergeWeeklyWithCurrentDaily:null,filterCompletedWeeklyCandles:typeof filterCompletedWeeklyCandles==="function"?filterCompletedWeeklyCandles:null,prepareStorylineCandles:typeof prepareStorylineCandles==="function"?prepareStorylineCandles:null,evaluatePairW1D1H4Alignment,getActiveTargetChatIds,sendMessage}).catch(e=>console.warn("[H4 FOLLOWUP]",e&&e.message||e));}
-    }
-  }, 60 * 1000);
+  /* 4H watchlist monitor interval disabled */
 }
 
 // =====================================
