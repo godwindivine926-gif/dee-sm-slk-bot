@@ -3388,56 +3388,12 @@ async function runScheduledBotJobs(targetChatId) {
     }
   }
 
-  // 2a. Daily 7:00 AM WAT scan trigger (1st daily scan)
-  if (hours24 === 7 && Number(minutes) >= 0) {
-    const dailyAmKey = `daily-0700am-${dateKey}`;
-    if (lastDailyFiveAmRunKey !== dailyAmKey) {
-      lastDailyFiveAmRunKey = dailyAmKey;
-      try {
-        if (!isMarketScannerRunning) {
-          await runDailyAlignedScan({
-            targetCount: MARKET_SCAN_TARGET_COUNT,
-            paceMs: MARKET_SCAN_PAIR_DELAY_MS,
-            chatIds: null,
-            triggerLabel: isWeekendWatDay ? "DAILY 0700AM CRYPTO SCAN" : "DAILY 0700AM ALIGNED SCAN",
-            allowWeekend: true
-          });
-        }
-        console.log(`Ran daily 7:00 AM WAT aligned scan for ${dateKey}`);
-      } catch (err) {
-        console.error("Daily 7:00 AM job error:", err?.message || err);
-      } finally {
-        resetDailyAlignedState();
-      }
-    }
-  }
+  // 2a. Daily 7:00 AM WAT scan trigger disabled (handled by 4H-close consolidated scan)
 
 
 void runTargetedH4PullbackCheck(async(sym)=>{const c=await getMarketCandles(sym,"4h",60);if(!Array.isArray(c)||c.length<10)return null;const st=detectDailyStructure(c);return{h4Bias:st&&st.bias||null,close:c[c.length-1].close,candles:c};});
 
-  // 2b. Daily 7:00 PM WAT scan trigger (2nd daily scan)
-  if (hours24 === 19 && Number(minutes) >= 0) {
-    const dailyPmKey = `daily-0700pm-${dateKey}`;
-    if (lastDailyPmRunKey !== dailyPmKey) {
-      lastDailyPmRunKey = dailyPmKey;
-      try {
-        if (!isMarketScannerRunning) {
-          await runDailyAlignedScan({
-            targetCount: MARKET_SCAN_TARGET_COUNT,
-            paceMs: MARKET_SCAN_PAIR_DELAY_MS,
-            chatIds: null,
-            triggerLabel: isWeekendWatDay ? "DAILY 0700PM CRYPTO SCAN" : "DAILY 0700PM ALIGNED SCAN",
-            allowWeekend: true
-          });
-        }
-        console.log(`Ran daily 7:00 PM WAT aligned scan for ${dateKey}`);
-      } catch (err) {
-        console.error("Daily 7:00 PM job error:", err?.message || err);
-      } finally {
-        resetDailyAlignedState();
-      }
-    }
-  }
+  // 2b. Daily 7:00 PM WAT scan trigger disabled (handled by 4H-close consolidated scan)
 }
 
 function resetAiSession(chatId){if(typeof aiChatSessions!=="undefined")aiChatSessions.delete(String(chatId));}
