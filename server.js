@@ -4137,7 +4137,7 @@ if (command === "/check") {
       buildStorylineInlineKeyboard(symbol)
     );
   } catch (err) {
-    console.error(`/check failed for ${symbol}:`, err?.message || err);
+    console.error(`/check failed for ${symbol}:`, err?.stack || err);
     await sendMessage(
       chatId,
       `⚠️ Couldn't load <b>${escapeHtml(symbol)}</b> right now: <code>${escapeHtml(err?.message || "API limit or network error")}</code>`
@@ -4228,7 +4228,7 @@ if (command === "/check") {
     if (handled) return;
   }
   } catch (err) {
-    console.error("Webhook error:", err && err.message ? err.message : err);
+    console.error("Webhook error:", err && err.stack ? err.stack : err);
   }
 });
 
@@ -5411,7 +5411,7 @@ async function runPacedMarketScan({
   const scanItems = [];
   const seenInThisScan = new Set();
       const bucketedItems = [];
-      const pushBucketedH4=async(sym,wB,dB,px,cons)=>{if(bucketedItems.some(x=>x.symbol===sym))return;let h4Bias="NEUTRAL",isCons=Boolean(cons),closePx=px??null;try{const rH=await getMarketCandles(sym,"4h",120);const h4C=(typeof filterCompletedH4Candles==="function"?filterCompletedH4Candles(rH,{allowWeekend:true}):rH)||[];const arr=Array.isArray(h4C)?h4C:(h4C.candles||[]);if(arr.length){closePx=closePx??arr[arr.length-1]?.close??null;const st=typeof detectDailyStructure==="function"?detectDailyStructure(arr):null;h4Bias=st?.direction||st?.bias||"NEUTRAL";const win=arr.slice(-12);const hi=Math.max(...win.map(c=>Number(c.high??c.close))),lo=Math.min(...win.map(c=>Number(c.low??c.close)));const rng=hi>0?((hi-lo)/hi):1;if(h4Bias==="RANGE"||h4Bias==="CONSOLIDATION"||rng<0.012)isCons=true;}}catch(_){}bucketedItems.push({symbol:sym,wBias:wB||"NEUTRAL",dBias:dB||"NEUTRAL",h4Bias,isConsolidation:isCons,boxRange:"",justRealigned:false,closePrice:closePx,closeTimeLabel:formatWatTimestamp()});};
+      const pushBucketedH4=async(sym,wB,dB,px,cons)=>{if(bucketedItems.some(x=>x.symbol===sym))return;const wBias=wB||"NEUTRAL",dBias=dB||"NEUTRAL";let h4Bias="NEUTRAL",closePx=px??null,bucketReason="no H4 data";try{const rH=await getMarketCandles(sym,"4h",120);const h4C=(typeof filterCompletedH4Candles==="function"?filterCompletedH4Candles(rH,{allowWeekend:true}):rH)||[];const arr=Array.isArray(h4C)?h4C:(h4C.candles||[]);if(arr.length){closePx=closePx??arr[arr.length-1]?.close??null;const st=typeof detectDailyStructure==="function"?detectDailyStructure(arr):null;h4Bias=st?.direction||st?.bias||"NEUTRAL";const win=arr.slice(-12);const hi=Math.max(...win.map(c=>Number(c.high??c.close))),lo=Math.min(...win.map(c=>Number(c.low??c.close)));const rng=hi>0?((hi-lo)/hi):1;const wdAligned=(wBias==="BULLISH"&&dBias==="BULLISH")||(wBias==="BEARISH"&&dBias==="BEARISH");const isFx=!/USD$|USDT$|BTC|ETH|SOL|XRP|ADA|DOT|AVAX|LINK|XAU/.test(sym);const tightRange=isFx?rng<0.0035:rng<0.012;if(!wdAligned&&h4Bias==="NEUTRAL"){bucketReason="no W/D/H4 direction";}else if(h4Bias==="RANGE"||h4Bias==="CONSOLIDATION"){bucketReason=wdAligned?"H4 internal/range (awaiting ext BO)":"H4 range/consolidation";}else if(wdAligned&&h4Bias!==dBias&&h4Bias!=="NEUTRAL"){bucketReason="H4 pullback into D1";}else if(wdAligned&&h4Bias===dBias){bucketReason="H4 aligned w/ D1";}else if(tightRange){bucketReason="tight 12-bar H4 range";}else{bucketReason="H4 "+h4Bias.toLowerCase();}}}catch(_){bucketReason="H4 fetch fallback";}const isCons=!((wBias==="BULLISH"&&dBias==="BULLISH"&&h4Bias==="BULLISH")||(wBias==="BEARISH"&&dBias==="BEARISH"&&h4Bias==="BEARISH"))&&bucketReason.includes("range");bucketedItems.push({symbol:sym,wBias,dBias,h4Bias,isConsolidation:isCons,bucketReason,boxRange:bucketReason,justRealigned:false,closePrice:closePx,closeTimeLabel:formatWatTimestamp()});console.log("[H4 BUCKET]",sym,{wBias,dBias,h4Bias,isCons,bucketReason});};
 
   console.log("[SUNDAY SCAN] Started:", triggerLabel, { targetCount, paceMs, allowWeekend });
 
