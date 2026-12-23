@@ -5503,7 +5503,7 @@ async function runPacedMarketScan({
     }
 
     const headerLabel = typeof formatH4CloseHeaderWat === "function" ? formatH4CloseHeaderWat() : `${triggerLabel} · ${formatWatTimestamp()}`;
-    const compiledReport = buildConsolidatedScanReport(scanItems, lastMarketScanState, headerLabel);
+    const compiledReport = buildConsolidatedScanReport(bucketedItems.length?bucketedItems:scanItems, lastMarketScanState, headerLabel);
     const reportChunks = splitTelegramReport(compiledReport);
     void (false && scanItems, headerLabel);
 
