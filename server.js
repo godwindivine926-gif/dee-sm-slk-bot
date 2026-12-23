@@ -5411,6 +5411,7 @@ async function runPacedMarketScan({
   const scanItems = [];
   const seenInThisScan = new Set();
       const bucketedItems = [];
+      const pushBucketedH4=async(sym,wB,dB,px,cons)=>{if(bucketedItems.some(x=>x.symbol===sym))return;let h4Bias="NEUTRAL",isCons=Boolean(cons),closePx=px??null;try{const rH=await getMarketCandles(sym,"4h",120);const h4C=(typeof filterCompletedH4Candles==="function"?filterCompletedH4Candles(rH,{allowWeekend:true}):rH)||[];const arr=Array.isArray(h4C)?h4C:(h4C.candles||[]);if(arr.length){closePx=closePx??arr[arr.length-1]?.close??null;const st=typeof detectDailyStructure==="function"?detectDailyStructure(arr):null;h4Bias=st?.direction||st?.bias||"NEUTRAL";const win=arr.slice(-12);const hi=Math.max(...win.map(c=>Number(c.high??c.close))),lo=Math.min(...win.map(c=>Number(c.low??c.close)));const rng=hi>0?((hi-lo)/hi):1;if(h4Bias==="RANGE"||h4Bias==="CONSOLIDATION"||rng<0.012)isCons=true;}}catch(_){}bucketedItems.push({symbol:sym,wBias:wB||"NEUTRAL",dBias:dB||"NEUTRAL",h4Bias,isConsolidation:isCons,boxRange:"",justRealigned:false,closePrice:closePx,closeTimeLabel:formatWatTimestamp()});};
 
   console.log("[SUNDAY SCAN] Started:", triggerLabel, { targetCount, paceMs, allowWeekend });
 
@@ -5477,7 +5478,7 @@ async function runPacedMarketScan({
                     ? latestBreak.bias
                     : w1Setup.bias;
 
-                bucketedItems.push({symbol,wBias:w1Setup.bias,dBias:w1Setup.bias,h4Bias:w1Setup.bias,isConsolidation:false,boxRange:"",justRealigned:false,closePrice:latestBreak?.close??null,closeTimeLabel:formatWatTimestamp()});
+                await pushBucketedH4(symbol,w1Setup.bias,dBias,latestBreak?.close??null,false);
                   scanItems.push({
                   symbol,
                   wBias: w1Setup.bias,
@@ -5495,9 +5496,11 @@ async function runPacedMarketScan({
         }
       } catch (err) {
         console.warn("[SUNDAY SCAN] Error on pair:", symbol, err && err.message);
+        await pushBucketedH4(symbol,"NEUTRAL","NEUTRAL",null,false);
       }
 
-      if (matchedCount < targetCount && i < scanList.length - 1) {
+              await pushBucketedH4(symbol,typeof w1Setup!=="undefined"&&w1Setup?.bias||"NEUTRAL",typeof d1Structure!=="undefined"&&d1Structure?.direction||"NEUTRAL",null,false);
+if (matchedCount < targetCount && i < scanList.length - 1) {
         await new Promise((resolve) => setTimeout(resolve, paceMs));
       }
     }
