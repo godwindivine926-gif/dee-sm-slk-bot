@@ -4415,7 +4415,7 @@ let lastH4ScanSlotRun = "";
 function getCurrentH4CloseSlot(now = new Date()) {
   const hour = now.getUTCHours();
   const minute = now.getUTCMinutes();
-  if (!H4_CLOSE_HOURS_UTC.has(hour) || minute < H4_RUN_MINUTE_UTC) {
+  if (!H4_CLOSE_HOURS_UTC.has(hour) || minute < H4_RUN_MINUTE_UTC || minute > H4_RUN_MINUTE_UTC + 15) {
     return null;
   }
   const y = now.getUTCFullYear();
