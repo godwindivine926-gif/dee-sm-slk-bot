@@ -2952,8 +2952,6 @@ const {updatePostEboConsolidationMonitor,evaluateH4MonitorState}=require("./h4-m
 async function buildStorylineReport(rawSymbol) {
   const symbol = normalizeSymbol(rawSymbol || "GBPUSD");
   
-  console.log(`[SUNDAY SCAN] (${i + 1}/${scanList.length}) ${symbol} -> fetching W1/D1/H4`);
-        console.log(`[H4 SCAN] (${i+1}/${scanList.length}) ${symbol}`);
         const rawW1 = await getMarketCandles(symbol, "1week", 100);
   await new Promise(resolve => setTimeout(resolve, 11000));
   const rawD1 = await getMarketCandles(symbol, "1day", 150);
