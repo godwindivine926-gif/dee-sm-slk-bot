@@ -3398,6 +3398,10 @@ void runTargetedH4PullbackCheck(async(sym)=>{const c=await getMarketCandles(sym,
 
 function resetAiSession(chatId){if(typeof aiChatSessions!=="undefined")aiChatSessions.delete(String(chatId));}
 
+
+let __runtimeBotUsername=process.env.BOT_USERNAME||"",__runtimeBotUserId=process.env.BOT_USER_ID?Number(process.env.BOT_USER_ID):null;
+async function ensureBotIdentity(){if(__runtimeBotUsername&&__runtimeBotUserId)return{username:__runtimeBotUsername,id:__runtimeBotUserId};try{const t=typeof BOT_TOKEN!=="undefined"?BOT_TOKEN:"";if(t){const r=await fetch("https://api.telegram.org/bot"+t+"/getMe"),d=await r.json();if(d&&d.ok&&d.result){__runtimeBotUsername=d.result.username||__runtimeBotUsername;__runtimeBotUserId=d.result.id||__runtimeBotUserId;}}}catch(_){}return{username:__runtimeBotUsername,id:__runtimeBotUserId};}
+function isBotMentionedInMessage(msg,u="",id=null){const cu=String(u||"").replace(/^@/,"").toLowerCase(),txt=String(msg?.text||msg?.caption||""),ents=Array.isArray(msg?.entities)?msg.entities:Array.isArray(msg?.caption_entities)?msg.caption_entities:[];for(const e of ents){if(e.type==="mention"&&cu&&txt.slice(e.offset,e.offset+e.length).toLowerCase()==="@"+cu)return true;if(e.type==="text_mention"&&id&&e.user?.id===id)return true;if(e.type==="bot_command"&&cu&&txt.slice(e.offset,e.offset+e.length).toLowerCase().endsWith("@"+cu))return true;}if(cu&&txt.toLowerCase().includes("@"+cu))return true;if(id&&msg?.reply_to_message?.from?.id===id)return true;return false;}
 async function handleNaturalConversation(chatId, rawText) {
   const text = String(rawText || "").trim();
   const lower = text.toLowerCase();
@@ -3798,6 +3802,8 @@ app.post("/webhook", async (req, res) => {
     chatId = parseChatId(message.chat.id);
     rememberChatId(chatId);
     console.log("[WEBHOOK_CHAT]", chatId, message.from?.username || "");
+
+const __chatType=message?.chat?.type,__isGroupChat=__chatType==="group"||__chatType==="supergroup",__msgText=String(message?.text||message?.caption||"").trim(),__isSlashCmd=__msgText.startsWith("/");if(__isGroupChat&&!__isSlashCmd){const __bi=await ensureBotIdentity();if(!isBotMentionedInMessage(message,__bi.username,__bi.id))return;}
 
     const parts = message.text.trim().split(/\s+/);
       
