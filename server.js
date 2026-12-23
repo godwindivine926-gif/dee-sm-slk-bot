@@ -2953,6 +2953,7 @@ async function buildStorylineReport(rawSymbol) {
   const symbol = normalizeSymbol(rawSymbol || "GBPUSD");
   
   console.log(`[SUNDAY SCAN] (${i + 1}/${scanList.length}) ${symbol} -> fetching W1/D1/H4`);
+        console.log(`[H4 SCAN] (${i+1}/${scanList.length}) ${symbol}`);
         const rawW1 = await getMarketCandles(symbol, "1week", 100);
   await new Promise(resolve => setTimeout(resolve, 11000));
   const rawD1 = await getMarketCandles(symbol, "1day", 150);
@@ -5370,7 +5371,7 @@ async function runDailyAlignedScan({
     }
 
     const headerLabel = typeof formatH4CloseHeaderWat === "function" ? formatH4CloseHeaderWat() : `${triggerLabel} · ${formatWatTimestamp()}`;
-    const compiledReport = buildConsolidatedScanReport(scanItems, lastMarketScanState, headerLabel);
+    const compiledReport = buildConsolidatedScanReport(bucketedItems.length?bucketedItems:scanItems, lastMarketScanState, headerLabel);
     lastDailyScanFollowupState.headerLabel = headerLabel;
     lastDailyScanFollowupState.items = scanItems.filter((it) => { const prev = lastMarketScanState[it.symbol]; return prev && (prev.bucket === "PULLBACK" || prev.bucket === "NOT_ALIGNED"); }).map((it) => ({ ...it, bucket: lastMarketScanState[it.symbol].bucket }));
     lastDailyScanFollowupState.bySymbol = new Map(lastDailyScanFollowupState.items.map((it) => [it.symbol, it]));
@@ -5409,6 +5410,7 @@ async function runPacedMarketScan({
   let matchedCount = 0;
   const scanItems = [];
   const seenInThisScan = new Set();
+      const bucketedItems = [];
 
   console.log("[SUNDAY SCAN] Started:", triggerLabel, { targetCount, paceMs, allowWeekend });
 
@@ -5475,7 +5477,8 @@ async function runPacedMarketScan({
                     ? latestBreak.bias
                     : w1Setup.bias;
 
-                scanItems.push({
+                bucketedItems.push({symbol,wBias:w1Setup.bias,dBias:w1Setup.bias,h4Bias:w1Setup.bias,isConsolidation:false,boxRange:"",justRealigned:false,closePrice:latestBreak?.close??null,closeTimeLabel:formatWatTimestamp()});
+                  scanItems.push({
                   symbol,
                   wBias: w1Setup.bias,
                   dBias,
