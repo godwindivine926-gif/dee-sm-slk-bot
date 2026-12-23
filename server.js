@@ -2957,8 +2957,6 @@ async function buildStorylineReport(rawSymbol) {
         const rawW1 = await getMarketCandles(symbol, "1week", 100);
   await new Promise(resolve => setTimeout(resolve, 11000));
   const rawD1 = await getMarketCandles(symbol, "1day", 150);
-          await new Promise((r)=>setTimeout(r,3500));
-          const rawH4Scan = await getMarketCandles(symbol, "4h", 120);
   await new Promise(resolve => setTimeout(resolve, 11000));
   const rawH4 = await getMarketCandles(symbol, "4h", 150);
 
