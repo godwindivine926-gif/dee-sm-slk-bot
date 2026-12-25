@@ -5506,7 +5506,7 @@ async function runPacedMarketScan({
         await pushBucketedH4(symbol,"NEUTRAL","NEUTRAL",null,false);
       }
 
-              await pushBucketedH4(symbol,typeof w1Setup!=="undefined"&&w1Setup?.bias||"NEUTRAL",typeof d1Structure!=="undefined"&&d1Structure?.direction||"NEUTRAL",null,false);
+              const __w=(typeof w1Setup!=="undefined"&&w1Setup?.bias)||"NEUTRAL",__d=(typeof d1Structure!=="undefined"&&d1Structure?.direction)||"NEUTRAL";if(!bucketedItems.some(x=>x.symbol===symbol)&&(__w!=="NEUTRAL"||__d!=="NEUTRAL"))await pushBucketedH4(symbol,__w,__d,null,false);
 if (matchedCount < targetCount && i < scanList.length - 1) {
         await new Promise((resolve) => setTimeout(resolve, paceMs));
       }
