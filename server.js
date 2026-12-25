@@ -5315,6 +5315,8 @@ async function runDailyAlignedScan({
   triggerLabel = "DAILY 0600AM MARKET SCAN",
   allowWeekend = false
 } = {}) {
+  const watDay=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());if(process.env.SKIP_XMAS_SCAN!=="0"&&watDay==="2026-12-25"){console.log("[SCAN] Paused for Christmas (2026-12-25 WAT)");return;}
+
   if (isMarketScannerRunning) return;
   if (!allowWeekend && !isWeekdayInWat()) return;
 
@@ -5410,6 +5412,8 @@ async function runPacedMarketScan({
   triggerLabel = "WEEKLY MARKET SCAN",
   allowWeekend = true
 } = {}) {
+  const watDay=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());if(process.env.SKIP_XMAS_SCAN!=="0"&&watDay==="2026-12-25"){console.log("[SCAN] Paused for Christmas (2026-12-25 WAT)");return;}
+
   if (isMarketScannerRunning) return;
   if (!allowWeekend && !isWeekdayInWat()) return;
 
