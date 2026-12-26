@@ -296,6 +296,7 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
   const pullbacks = [];
   const consolidations = [];
   const notAligned = [];
+  const noHtfBias = [];
   const changes = [];
 
   for (const item of scanItems) {
@@ -353,7 +354,7 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
     } else {
       bucket = "PULLBACK";
       bias = dBias;
-      pullbacks.push(`${symbol} W${wArrow} D${dArrow} H4${h4Arrow}`);
+      if(wBias==="NEUTRAL"&&dBias==="NEUTRAL"){noHtfBias.push(`${symbol} W${wArrow} D${dArrow} H4${h4Arrow}`);}else{pullbacks.push(`${symbol} W${wArrow} D${dArrow} H4${h4Arrow}`);}
     }
 
     const prev = previousStateMap[symbol];
@@ -380,6 +381,7 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
   const formattedCons = (consolidations || []).map(line => line.includes("box tight 12-bar H4 range") ? line.replace("box tight 12-bar H4 range", "H4 internal breakout, skip inside range") : line);
   parts.push(["Consolidation, skip breakouts inside", ...(formattedCons.length ? formattedCons : ["None"])].join("\n"));
   parts.push(`Not aligned (W and D disagree): ${notAligned.length ? notAligned.join(", ") : "None"}`);
+  parts.push(`No HTF bias (waiting for D1 body break): ${noHtfBias.length ? noHtfBias.join(", ") : "None"}`);
   parts.push(`Changed since last list: ${changes.length ? changes.join("; ") : "None"}`);
 
   return parts.join("\n\n");
