@@ -319,9 +319,7 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
     const isBullAligned = wBias === "BULLISH" && dBias === "BULLISH" && h4Bias === "BULLISH";
     const wdDisagree =
       (wBias === "BULLISH" && dBias === "BEARISH") ||
-      (wBias === "BEARISH" && dBias === "BULLISH") ||
-      wBias === "NEUTRAL" ||
-      dBias === "NEUTRAL";
+      (wBias === "BEARISH" && dBias === "BULLISH");
 
     let bucket = "NOT_ALIGNED";
     let bias = "NEUTRAL";
@@ -5514,7 +5512,7 @@ async function runPacedMarketScan({
         await pushBucketedH4(symbol,"NEUTRAL","NEUTRAL",null,false);
       }
 
-              const __w=(typeof lastScanW1Bias==="string"&&lastScanW1Bias)||"NEUTRAL",__d=(typeof lastScanD1Bias==="string"&&lastScanD1Bias)||"NEUTRAL";if(!bucketedItems.some(x=>x.symbol===symbol))await pushBucketedH4(symbol,__w,__d,null,false);
+              const __dRaw=(typeof d1Structure!=="undefined"&&d1Structure&&d1Structure.direction)||detectBodyBreakBias(d1Candles);const __wRaw=(typeof w1Setup!=="undefined"&&w1Setup&&w1Setup.bias)||detectBodyBreakBias(w1Candles);const __d=(__dRaw==="BULLISH"||__dRaw==="BEARISH")?__dRaw:"NEUTRAL";let __w=(__wRaw==="BULLISH"||__wRaw==="BEARISH")?__wRaw:"NEUTRAL";if(__w==="NEUTRAL"&&__d!=="NEUTRAL")__w=__d;if(!bucketedItems.some(x=>x.symbol===symbol))await pushBucketedH4(symbol,__w,__d,(d1Candles&&d1Candles.length?d1Candles[d1Candles.length-1].close:null),false);
 if (matchedCount < targetCount && i < scanList.length - 1) {
         await new Promise((resolve) => setTimeout(resolve, paceMs));
       }
