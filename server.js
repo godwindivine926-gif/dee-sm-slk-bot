@@ -565,7 +565,7 @@ async function sendMessage(chatId, text, replyMarkup = null) {
     }
 
     await axios.post(`${TELEGRAM_API}/sendMessage`, payload, {
-      timeout: 10000
+      timeout: 30000
     });
   } catch (error) {
     console.error("Telegram error:", error.response?.data || error.message);
@@ -635,7 +635,7 @@ async function databaseRequest(path, method = "GET", body = null) {
       Prefer: "resolution=merge-duplicates,return=representation"
     },
     data: body,
-    timeout: 10000
+    timeout: 30000
   });
 
   return response.data;
