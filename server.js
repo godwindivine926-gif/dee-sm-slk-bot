@@ -5436,7 +5436,10 @@ async function runPacedMarketScan({
       return;
     }
 
-    const isWeekendCryptoFilter=isWeekendWat();const scanList = filterWeekendUniverse(shuffleMarketUniverse(BASE_MARKET_UNIVERSE),false);
+    const isWeekendCryptoMode = typeof isWeekdayInWat === "function" ? !isWeekdayInWat() : isWeekendWat();
+    const baseUniverse = isWeekendCryptoMode && typeof isCryptoWeekendSymbol === "function" ? BASE_MARKET_UNIVERSE.filter((x) => isCryptoWeekendSymbol(normalizeSymbol(x))) : BASE_MARKET_UNIVERSE;
+    const scanList = shuffleMarketUniverse(baseUniverse);
+    if (isWeekendCryptoMode) console.log(`[SUNDAY SCAN] Weekend crypto-only mode: ${scanList.length} pairs`);
 
     for (let i = 0; i < scanList.length; i++) {
       if (matchedCount >= targetCount) break;
