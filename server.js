@@ -289,7 +289,7 @@ function formatH4CloseHeaderWat(d = new Date()) {
   return `H4 close ${get("hour")}:${get("minute").padStart(2, "0")} ${get("dayPeriod").toUpperCase()} WAT (${get("weekday")} ${get("day")} ${get("month")})`;
 }
  function candleBodyTop(c) {   return Math.max(Number(c?.open ?? c?.close ?? 0), Number(c?.close ?? c?.open ?? 0)); } function candleBodyBottom(c) {   return Math.min(Number(c?.open ?? c?.close ?? 0), Number(c?.close ?? c?.open ?? 0)); } function detectBodyBreakBias(candles, lookback = 8) {   if (!Array.isArray(candles) || candles.length < 3) return "NEUTRAL";   const last = candles[candles.length - 1];   const lastClose = Number(last?.close);   if (!Number.isFinite(lastClose)) return "NEUTRAL";   const prior = candles.slice(-(lookback + 1), -1);   if (!prior.length) return "NEUTRAL";   const prevBodyHigh = Math.max(...prior.map(candleBodyTop));   const prevBodyLow = Math.min(...prior.map(candleBodyBottom));   if (lastClose > prevBodyHigh) return "BULLISH";   if (lastClose < prevBodyLow) return "BEARISH";   return "NEUTRAL"; } 
-function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLabel = "") {
+function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLabel = "", nextStateOut = null) {
   const alignedSells = [];
   const alignedBuys = [];
   const justAligned = [];
@@ -362,7 +362,7 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
       changes.push(`${symbol} ${labelForState(prev.bucket, prev.bias)} (${prev.wBias||"?"}W/${prev.dBias||"?"}D/${prev.h4Bias||"?"}H4) → ${labelForState(bucket, bias)} (${wBias}W/${dBias}D/${h4Bias}H4)`);
     }
 
-    if(previousStateMap)previousStateMap[symbol] = { bucket, bias, wBias, dBias, h4Bias };
+    const entry = { bucket, bias, wBias, dBias, h4Bias }; if(nextStateOut){nextStateOut[symbol]=entry;}else if(previousStateMap){previousStateMap[symbol]=entry;}
   }
 
   const parts = [];
@@ -5382,7 +5382,8 @@ async function runDailyAlignedScan({
     }
 
     const headerLabel = typeof formatH4CloseHeaderWat === "function" ? formatH4CloseHeaderWat() : `${triggerLabel} · ${formatWatTimestamp()}`;
-    const compiledReport = buildConsolidatedScanReport(bucketedItems.length?bucketedItems:scanItems, lastMarketScanState, headerLabel);
+    const nextScanState = {};
+    const compiledReport = buildConsolidatedScanReport(bucketedItems.length?bucketedItems:scanItems, lastMarketScanState, headerLabel, nextScanState);
     lastDailyScanFollowupState.headerLabel = headerLabel;
     lastDailyScanFollowupState.items = scanItems.filter((it) => { const prev = lastMarketScanState[it.symbol]; return prev && (prev.bucket === "PULLBACK" || prev.bucket === "NOT_ALIGNED"); }).map((it) => ({ ...it, bucket: lastMarketScanState[it.symbol].bucket }));
     lastDailyScanFollowupState.bySymbol = new Map(lastDailyScanFollowupState.items.map((it) => [it.symbol, it]));
@@ -5401,6 +5402,7 @@ async function runDailyAlignedScan({
         }
       }
     }
+    Object.assign(lastMarketScanState, nextScanState);
   } finally {
     isMarketScannerRunning = false;
     console.log("[DAILY SCAN] Finished:", { checkedCount, totalReported: scanItems.length });
@@ -5523,7 +5525,8 @@ if (matchedCount < targetCount && i < scanList.length - 1) {
     }
 
     const headerLabel = typeof formatH4CloseHeaderWat === "function" ? formatH4CloseHeaderWat() : `${triggerLabel} · ${formatWatTimestamp()}`;
-    const compiledReport = buildConsolidatedScanReport(bucketedItems.length?bucketedItems:scanItems, lastMarketScanState, headerLabel);
+    const nextScanState = {};
+    const compiledReport = buildConsolidatedScanReport(bucketedItems.length?bucketedItems:scanItems, lastMarketScanState, headerLabel, nextScanState);
     const reportChunks = splitTelegramReport(compiledReport);
     void (false && scanItems, headerLabel);
 
@@ -5535,6 +5538,7 @@ if (matchedCount < targetCount && i < scanList.length - 1) {
         }
       }
     }
+    Object.assign(lastMarketScanState, nextScanState);
   } finally {
     isMarketScannerRunning = false;
     console.log("[SUNDAY SCAN] Finished:", { matchedCount, totalAligned: scanItems.length });
