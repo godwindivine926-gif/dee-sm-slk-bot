@@ -350,7 +350,7 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
       }
     } else if (wdDisagree) {
       bucket = "NOT_ALIGNED";
-      notAligned.push(symbol);
+      notAligned.push(`${symbol} W${wArrow} D${dArrow}`);
     } else {
       bucket = "PULLBACK";
       bias = dBias;
@@ -5513,7 +5513,7 @@ async function runPacedMarketScan({
         await pushBucketedH4(symbol,"NEUTRAL","NEUTRAL",null,false);
       }
 
-              const __w=(typeof w1Setup!=="undefined"&&w1Setup?.bias)||"NEUTRAL",__d=(typeof d1Structure!=="undefined"&&d1Structure?.direction)||"NEUTRAL";if(!bucketedItems.some(x=>x.symbol===symbol)&&(__w!=="NEUTRAL"||__d!=="NEUTRAL"))await pushBucketedH4(symbol,__w,__d,null,false);
+              const __w=(typeof lastScanW1Bias==="string"&&lastScanW1Bias)||"NEUTRAL",__d=(typeof lastScanD1Bias==="string"&&lastScanD1Bias)||"NEUTRAL";if(!bucketedItems.some(x=>x.symbol===symbol))await pushBucketedH4(symbol,__w,__d,null,false);
 if (matchedCount < targetCount && i < scanList.length - 1) {
         await new Promise((resolve) => setTimeout(resolve, paceMs));
       }
