@@ -288,6 +288,7 @@ function formatH4CloseHeaderWat(d = new Date()) {
   const get = (t) => parts.find((p) => p.type === t)?.value || "";
   return `H4 close ${get("hour")}:${get("minute").padStart(2, "0")} ${get("dayPeriod").toUpperCase()} WAT (${get("weekday")} ${get("day")} ${get("month")})`;
 }
+ function candleBodyTop(c) {   return Math.max(Number(c?.open ?? c?.close ?? 0), Number(c?.close ?? c?.open ?? 0)); } function candleBodyBottom(c) {   return Math.min(Number(c?.open ?? c?.close ?? 0), Number(c?.close ?? c?.open ?? 0)); } function detectBodyBreakBias(candles, lookback = 8) {   if (!Array.isArray(candles) || candles.length < 3) return "NEUTRAL";   const last = candles[candles.length - 1];   const lastClose = Number(last?.close);   if (!Number.isFinite(lastClose)) return "NEUTRAL";   const prior = candles.slice(-(lookback + 1), -1);   if (!prior.length) return "NEUTRAL";   const prevBodyHigh = Math.max(...prior.map(candleBodyTop));   const prevBodyLow = Math.min(...prior.map(candleBodyBottom));   if (lastClose > prevBodyHigh) return "BULLISH";   if (lastClose < prevBodyLow) return "BEARISH";   return "NEUTRAL"; } 
 function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLabel = "") {
   const alignedSells = [];
   const alignedBuys = [];
