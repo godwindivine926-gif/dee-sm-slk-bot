@@ -357,12 +357,12 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
       if(wBias==="NEUTRAL"&&dBias==="NEUTRAL"){noHtfBias.push(`${symbol} W${wArrow} D${dArrow} H4${h4Arrow}`);}else{pullbacks.push(`${symbol} W${wArrow} D${dArrow} H4${h4Arrow}`);}
     }
 
-    const prev = previousStateMap[symbol];
-    if (prev && (prev.bucket !== bucket || prev.bias !== bias)) {
-      changes.push(`${symbol} ${labelForState(prev.bucket, prev.bias)} → ${labelForState(bucket, bias)}`);
+    const prev = previousStateMap && previousStateMap[symbol]; const curSig = `${bucket}|${bias}|${wBias}|${dBias}|${h4Bias}`; const prevSig = prev ? `${prev.bucket}|${prev.bias}|${prev.wBias||""}|${prev.dBias||""}|${prev.h4Bias||""}` : null;
+    if (prev && prevSig !== curSig) {
+      changes.push(`${symbol} ${labelForState(prev.bucket, prev.bias)} (${prev.wBias||"?"}W/${prev.dBias||"?"}D/${prev.h4Bias||"?"}H4) → ${labelForState(bucket, bias)} (${wBias}W/${dBias}D/${h4Bias}H4)`);
     }
 
-    previousStateMap[symbol] = { bucket, bias };
+    if(previousStateMap)previousStateMap[symbol] = { bucket, bias, wBias, dBias, h4Bias };
   }
 
   const parts = [];
