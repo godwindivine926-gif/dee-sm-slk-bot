@@ -2960,13 +2960,13 @@ async function buildStorylineReport(rawSymbol) {
   await new Promise(resolve => setTimeout(resolve, 11000));
   const rawH4 = await getMarketCandles(symbol, "4h", 150);
 
-    const d1Candles = filterCompletedDailyCandles(rawD1).candles;
+    d1Candles = filterCompletedDailyCandles(rawD1).candles;
   const h4Candles = filterCompletedH4Candles(rawH4, { allowWeekend: typeof isCryptoWeekendSymbol === "function" ? isCryptoWeekendSymbol(symbol) : false });
   const mergedW1 = mergeWeeklyCandlesWithDailyFallback(
     filterCompletedWeeklyCandles(rawW1).candles,
     d1Candles
   );
-  const w1Candles = prepareStorylineCandles(mergedW1, { excludeWeekends: false });
+  w1Candles = prepareStorylineCandles(mergedW1, { excludeWeekends: false });
   
     const directW1 = w1Candles.length >= 2 ? detectWeeklyStoryline(w1Candles) : null;
   const tapW1 = w1Candles.length >= 3 ? detectWeeklyKeyLevelTapStoryline(w1Candles) : null;
@@ -3705,7 +3705,7 @@ app.post("/webhook", async (req, res) => {
       
       if (action === "struct") {
         const rawD1 = await getMarketCandles(symbol, "1day", 150);
-        const d1Candles = filterCompletedDailyCandles(rawD1).candles;
+        d1Candles = filterCompletedDailyCandles(rawD1).candles;
         const d1 = detectDailyStructure(d1Candles);
         await sendMessage(
           chatId,
@@ -4297,7 +4297,7 @@ app.get("/test-w1-d1-ebo", async (req, res) => {
     ]);
 
     const w1Candles = filterCompletedWeeklyCandles(rawW1).candles;
-    const d1Candles = filterCompletedDailyCandles(rawD1).candles;
+    d1Candles = filterCompletedDailyCandles(rawD1).candles;
 
     const cascade = detectWeeklyToDailyEbo(w1Candles, d1Candles);
 
@@ -4368,7 +4368,7 @@ app.get("/test-d1-h4-ebo", async (req, res) => {
       getMarketCandles(symbol, "4h", 150)
     ]);
 
-    const d1Candles = filterCompletedDailyCandles(rawD1).candles;
+    d1Candles = filterCompletedDailyCandles(rawD1).candles;
     const h4Candles = filterCompletedH4Candles(rawH4);
 
     const cascade = detectDailyToH4Ebo(d1Candles, h4Candles);
@@ -4838,7 +4838,7 @@ async function scanWatchlistOnce(cycleCache = new Map()) {
         // ... keep the rest of your existing scanWatchlistOnce body intact
 
         const w1Candles = filterCompletedWeeklyCandles(rawW1).candles;
-        const d1Candles = filterCompletedDailyCandles(rawD1).candles;
+        d1Candles = filterCompletedDailyCandles(rawD1).candles;
         const h4Candles = filterCompletedH4Candles(rawH4);
 
         const w1ToD1 =
@@ -5346,6 +5346,7 @@ async function runDailyAlignedScan({
 
       const symbol = normalizeSymbol(scanList[i]);
 
+      let d1Candles = [], w1Candles = [];
       try {
         const rawW1 = await getMarketCandles(symbol, "1week", 100);
         await new Promise((resolve) => setTimeout(resolve, 8500));
@@ -5353,13 +5354,13 @@ async function runDailyAlignedScan({
         await new Promise((resolve) => setTimeout(resolve, 8500));
         const rawH4 = await getMarketCandles(symbol, "4h", 150);
 
-        const d1Candles = filterCompletedDailyCandles(rawD1).candles;
+        d1Candles = filterCompletedDailyCandles(rawD1).candles;
         const h4Candles = filterCompletedH4Candles(rawH4);
         const mergedW1 = mergeWeeklyCandlesWithDailyFallback(
           filterCompletedWeeklyCandles(rawW1).candles,
           d1Candles
         );
-        const w1Candles = prepareStorylineCandles(mergedW1, { excludeWeekends: false });
+        w1Candles = prepareStorylineCandles(mergedW1, { excludeWeekends: false });
 
         if (d1Candles.length >= 5) {
           checkedCount += 1;
@@ -5445,17 +5446,18 @@ async function runPacedMarketScan({
 
       const symbol = normalizeSymbol(scanList[i]);
 
+      let d1Candles = [], w1Candles = [];
       try {
         const rawW1 = await getMarketCandles(symbol, "1week", 100);
         await new Promise((resolve) => setTimeout(resolve, 8500));
         const rawD1 = await getMarketCandles(symbol, "1day", 150);
 
-        const d1Candles = filterCompletedDailyCandles(rawD1).candles;
+        d1Candles = filterCompletedDailyCandles(rawD1).candles;
         const mergedW1 = mergeWeeklyCandlesWithDailyFallback(
           filterCompletedWeeklyCandles(rawW1).candles,
           d1Candles
         );
-        const w1Candles = prepareStorylineCandles(mergedW1, { excludeWeekends: false });
+        w1Candles = prepareStorylineCandles(mergedW1, { excludeWeekends: false });
 
         if (d1Candles.length >= 5) {
           const d1Structure = detectDailyStructure(d1Candles);
@@ -5512,7 +5514,7 @@ async function runPacedMarketScan({
         await pushBucketedH4(symbol,"NEUTRAL","NEUTRAL",null,false);
       }
 
-              const __dRaw=(typeof d1Structure!=="undefined"&&d1Structure&&d1Structure.direction)||detectBodyBreakBias(d1Candles);const __wRaw=(typeof w1Setup!=="undefined"&&w1Setup&&w1Setup.bias)||detectBodyBreakBias(w1Candles);const __d=(__dRaw==="BULLISH"||__dRaw==="BEARISH")?__dRaw:"NEUTRAL";let __w=(__wRaw==="BULLISH"||__wRaw==="BEARISH")?__wRaw:"NEUTRAL";if(__w==="NEUTRAL"&&__d!=="NEUTRAL")__w=__d;if(!bucketedItems.some(x=>x.symbol===symbol))await pushBucketedH4(symbol,__w,__d,(d1Candles&&d1Candles.length?d1Candles[d1Candles.length-1].close:null),false);
+              const __dRaw=(typeof d1Structure!=="undefined"&&d1Structure&&d1Structure.direction)||detectBodyBreakBias(typeof d1Candles!=="undefined"?d1Candles:[]);const __wRaw=(typeof w1Setup!=="undefined"&&w1Setup&&w1Setup.bias)||detectBodyBreakBias(typeof w1Candles!=="undefined"?w1Candles:[]);const __d=(__dRaw==="BULLISH"||__dRaw==="BEARISH")?__dRaw:"NEUTRAL";let __w=(__wRaw==="BULLISH"||__wRaw==="BEARISH")?__wRaw:"NEUTRAL";if(__w==="NEUTRAL"&&__d!=="NEUTRAL")__w=__d;if(!bucketedItems.some(x=>x.symbol===symbol))await pushBucketedH4(symbol,__w,__d,(typeof d1Candles!=="undefined"&&Array.isArray(d1Candles)&&d1Candles.length?d1Candles[d1Candles.length-1].close:null),false);
 if (matchedCount < targetCount && i < scanList.length - 1) {
         await new Promise((resolve) => setTimeout(resolve, paceMs));
       }
@@ -5845,7 +5847,7 @@ function evaluateH4BreakoutConfirmation(h4Candles, dailySummarySetup) {
     
     try {
       const rawD1 = await getMarketCandles(symbol, "1day", 150);
-      const d1Candles = filterCompletedDailyCandles(rawD1).candles;
+      d1Candles = filterCompletedDailyCandles(rawD1).candles;
       if (d1Candles.length < 5) continue;
 
       const d1Structure = detectDailyStructure(d1Candles);
