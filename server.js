@@ -376,7 +376,7 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
   }
 
   parts.push(["Pullback, wait (no buy, no sell)", ...(pullbacks.length ? pullbacks : ["None"])].join("\n"));
-  const pullbackEnded = (typeof changes !== "undefined" && Array.isArray(changes) ? changes : []).filter(c => /pullback.*aligned|aligned.*pullback/i.test(c) && /aligned/i.test(c));
+  const pullbackEnded = (typeof changes !== "undefined" && Array.isArray(changes) ? changes : []).filter(c => /pullback.*→.*aligned/i.test(c) && /\((BULLISHW\/BULLISHD\/BULLISHH4|BEARISHW\/BEARISHD\/BEARISHH4)\)$/.test(c));
   parts.push(["Pullback ended (aligned with HTF direction)", ...(pullbackEnded.length ? pullbackEnded : ["None"])].join("\n"));
   const formattedCons = (consolidations || []).map(line => line.includes("box tight 12-bar H4 range") ? line.replace("box tight 12-bar H4 range", "H4 internal breakout, skip inside range") : line);
   parts.push(["Consolidation, skip breakouts inside", ...(formattedCons.length ? formattedCons : ["None"])].join("\n"));
