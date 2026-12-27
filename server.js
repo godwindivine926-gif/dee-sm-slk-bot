@@ -547,7 +547,7 @@ function formatWatTimestamp(watInput = null) {
     .join(" ");
 }
 
-async function sendMessage(chatId, text, replyMarkup = null) {
+const lastNewsDigestSlot={morning:"",evening:""}; function getWatDateString(offsetDays=0){const base=new Date(Date.now()+offsetDays*86400000);const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(base);const y=parts.find(x=>x.type==="year").value,m=parts.find(x=>x.type==="month").value,d=parts.find(x=>x.type==="day").value;return y+"-"+m+"-"+d;} function getWatHourMinute(){const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Lagos",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());return{hour:Number(parts.find(x=>x.type==="hour").value),minute:Number(parts.find(x=>x.type==="minute").value)};} async function sendRedFolderDigest(mode,chatId){const url=process.env.NEWS_FEED_URL;if(!url||!chatId)return;const targetDate=mode==="tomorrow"?getWatDateString(1):getWatDateString(0);const res=await axios.get(url,{timeout:20000});const rows=Array.isArray(res.data)?res.data:(res.data&&Array.isArray(res.data.events)?res.data.events:[]);const events=rows.filter(ev=>String(ev.impact||"").toLowerCase()==="high").filter(ev=>String(ev.date||"").slice(0,10)===targetDate).sort((a,b)=>String(a.timeWat||a.time||"").localeCompare(String(b.timeWat||b.time||"")));const heading=mode==="tomorrow"?"High-impact news tomorrow (Red folder only)":"High-impact news today (Red folder only)";const body=events.length?events.map(ev=>(ev.dayLabel||ev.date)+", "+(ev.timeWat||ev.time||"TBD")+" WAT\n"+(ev.currency||"")+(ev.currency?": ":"")+(ev.title||ev.event||"")).join("\n\n"):"None";const sent=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Lagos",day:"2-digit",month:"short",hour:"numeric",minute:"2-digit",hour12:true}).format(new Date()).replace(",","");await sendMessage(chatId,heading+"\n\n"+body+"\n\nSent "+sent+" WAT");} async function sendMessage(chatId, text, replyMarkup = null) {
   if (!BOT_TOKEN) {
     console.error("Telegram error: BOT_TOKEN is missing.");
     return;
@@ -3397,7 +3397,8 @@ async function runScheduledBotJobs(targetChatId) {
 
 void runTargetedH4PullbackCheck(async(sym)=>{const c=await getMarketCandles(sym,"4h",60);if(!Array.isArray(c)||c.length<10)return null;const st=detectDailyStructure(c);return{h4Bias:st&&st.bias||null,close:c[c.length-1].close,candles:c};});
 
-  // 2b. Daily 7:00 PM WAT scan trigger disabled (handled by 4H-close consolidated scan)
+  try{const hm=getWatHourMinute();const todayKey=getWatDateString(0);const targetChat=process.env.NEWS_CHAT_ID||(typeof BROADCAST_CHAT_ID!=="undefined"?BROADCAST_CHAT_ID:null);if(hm.hour===8&&hm.minute===0&&lastNewsDigestSlot.morning!==todayKey){lastNewsDigestSlot.morning=todayKey;sendRedFolderDigest("today",targetChat).catch(e=>console.error("[NEWS 08:00]",e&&e.message||e));}if(hm.hour===18&&hm.minute===0&&lastNewsDigestSlot.evening!==todayKey){lastNewsDigestSlot.evening=todayKey;sendRedFolderDigest("tomorrow",targetChat).catch(e=>console.error("[NEWS 18:00]",e&&e.message||e));}}catch(e){console.error("[NEWS TICK]",e&&e.message||e);}
+// 2b. Daily 7:00 PM WAT scan trigger disabled (handled by 4H-close consolidated scan)
 }
 
 function resetAiSession(chatId){if(typeof aiChatSessions!=="undefined")aiChatSessions.delete(String(chatId));}
