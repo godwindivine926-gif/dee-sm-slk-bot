@@ -552,7 +552,7 @@ async function sendRedFolderDigest(mode,chatId){const url=process.env.NEWS_FEED_
 const H4_BIAS_OVERRIDES = { "NZD/USD": { bias: "BEARISH", expiresAtWat: "2026-12-28T12:00:00+01:00", reason: "H4 bearish CISD break" } }; function applyH4BiasOverride(pair, currentBias) { const o = H4_BIAS_OVERRIDES[String(pair || "").toUpperCase()]; if (!o || !o.bias) return currentBias; if (o.expiresAtWat && Date.now() > Date.parse(o.expiresAtWat)) return currentBias; return o.bias; }
 const d1PullbackState=new Map();function evaluatePullbackLifecycle(sym,d1Candles,h4Candles,dBias,h4Break,d1BreakId=""){if(!dBias||dBias==="NEUTRAL"||!Array.isArray(d1Candles)||d1Candles.length<16)return{stage:"NONE",inPullback:false,pullbackEnded:false,bucket:"ALIGNED"};const closedD1=d1Candles.slice(0,-1);const win=closedD1.slice(-14);const hi=Math.max(...win.map(c=>Math.max(Number(c.open??c.close),Number(c.close??c.open))));const lo=Math.min(...win.map(c=>Math.min(Number(c.open??c.close),Number(c.close??c.open))));const range=Math.max(hi-lo,1e-9);const discountEdge=lo+range*0.5;const premiumEdge=hi-range*0.5;const lastD1=closedD1[closedD1.length-1];const px=Number(lastD1.close);const key=String(sym).toUpperCase();const cycleId=String(d1BreakId||"");const prev=d1PullbackState.get(key)||{bias:dBias,cycleId,stage:"WAIT_PULLBACK",pullbackAt:0};if(prev.bias!==dBias||(cycleId&&prev.cycleId&&prev.cycleId!==cycleId)){prev.bias=dBias;prev.cycleId=cycleId;prev.stage="WAIT_PULLBACK";prev.pullbackAt=0;}else if(cycleId&&!prev.cycleId){prev.cycleId=cycleId;}const inZone=dBias==="BULLISH"?(px<=discountEdge||Number(lastD1.low??px)<=lo*1.002):(px>=premiumEdge||Number(lastD1.high??px)>=hi*0.998);if(inZone&&prev.stage==="WAIT_PULLBACK"){prev.stage="IN_PULLBACK";prev.pullbackAt=Date.now();}const h4Time=Number(h4Break?.time??h4Break?.timestamp??0);const freshAlignedH4=Boolean(h4Break&&h4Break.bias===dBias&&(prev.stage==="PULLBACK_ENDED"||(prev.pullbackAt>0&&(!h4Time||h4Time>=prev.pullbackAt))));if(prev.stage==="IN_PULLBACK"&&freshAlignedH4){prev.stage="PULLBACK_ENDED";}d1PullbackState.set(key,prev);const bucket=prev.stage==="PULLBACK_ENDED"?"PULLBACK_ENDED":(prev.stage==="IN_PULLBACK"?"PULLBACK_WAIT":"ALIGNED");return{stage:prev.stage,inPullback:prev.stage==="IN_PULLBACK",pullbackEnded:prev.stage==="PULLBACK_ENDED",bucket};}
 function hasH4BreakoutAfterD1Pullback(d1Candles, h4Candles, dBias, h4Break){if(!h4Break||!dBias||dBias==="NEUTRAL"||h4Break.bias!==dBias)return false;if(!Array.isArray(d1Candles)||d1Candles.length<6||!Array.isArray(h4Candles)||h4Candles.length<6)return false;const closedD1=d1Candles.slice(0,-1);const win=closedD1.slice(-14);const hi=Math.max(...win.map(c=>Math.max(Number(c.open??c.close),Number(c.close??c.open))));const lo=Math.min(...win.map(c=>Math.min(Number(c.open??c.close),Number(c.close??c.open))));const mid=(hi+lo)/2;const lastD1=closedD1[closedD1.length-1];const px=Number(lastD1.close);const pulledBack=dBias==="BULLISH"?(px<=mid||Number(lastD1.low??px)<=lo*1.003):(px>=mid||Number(lastD1.high??px)>=hi*0.997);return pulledBack;}
-function deriveD1BreakoutBias(candles, fallbackBias){if(!Array.isArray(candles)||candles.length<6)return fallbackBias||"NEUTRAL";const closed=candles.slice(0,-1);if(closed.length<5)return fallbackBias||"NEUTRAL";let lastBreak="NEUTRAL",brokenLevel=null;const scanStart=Math.max(3,closed.length-50);for(let i=scanStart;i<closed.length;i++){const bar=closed[i];const win=closed.slice(Math.max(0,i-14),i);if(!win.length)continue;const prevHigh=Math.max(...win.map(c=>Math.max(Number(c.open??c.close),Number(c.close??c.open))));const prevLow=Math.min(...win.map(c=>Math.min(Number(c.open??c.close),Number(c.close??c.open))));const openPx=Number(bar.open),closePx=Number(bar.close);const bodyTop=Math.max(openPx,closePx),bodyBottom=Math.min(openPx,closePx);if(closePx>openPx&&bodyTop>prevHigh&&(lastBreak!=="BEARISH"||(brokenLevel!==null&&bodyBottom>brokenLevel))){lastBreak="BULLISH";brokenLevel=prevHigh;}else if(closePx<openPx&&bodyBottom<prevLow&&(lastBreak!=="BULLISH"||(brokenLevel!==null&&bodyTop<brokenLevel))){lastBreak="BEARISH";brokenLevel=prevLow;}}return lastBreak!=="NEUTRAL"?lastBreak:(fallbackBias||"NEUTRAL");}
+function deriveD1BreakoutBias(candles, fallbackBias){const toDir=v=>v==="BULLISH"||v==="BEARISH"?v:null;const fb=toDir(fallbackBias);if(!Array.isArray(candles)||candles.length<2)return fb||"BULLISH";const closed=candles.slice(0,-1);if(!closed.length)return fb||"BULLISH";let lastBreak=null,brokenLevel=null;const scanStart=Math.max(1,closed.length-50);for(let i=scanStart;i<closed.length;i++){const bar=closed[i];const win=closed.slice(Math.max(0,i-14),i);if(!win.length)continue;const prevHigh=Math.max(...win.map(c=>Math.max(Number(c.open??c.close),Number(c.close??c.open))));const prevLow=Math.min(...win.map(c=>Math.min(Number(c.open??c.close),Number(c.close??c.open))));const openPx=Number(bar.open),closePx=Number(bar.close);const bodyTop=Math.max(openPx,closePx),bodyBottom=Math.min(openPx,closePx);if(closePx>openPx&&bodyTop>prevHigh&&(lastBreak!=="BEARISH"||(brokenLevel!==null&&bodyBottom>brokenLevel))){lastBreak="BULLISH";brokenLevel=prevHigh;}else if(closePx<openPx&&bodyBottom<prevLow&&(lastBreak!=="BULLISH"||(brokenLevel!==null&&bodyTop<brokenLevel))){lastBreak="BEARISH";brokenLevel=prevLow;}}if(lastBreak)return lastBreak;if(fb)return fb;const last=closed[closed.length-1];return Number(last.close)>=Number(last.open)?"BULLISH":"BEARISH";}
 
 function buildChartUrl(symbol) {
   const normalized = normalizeSymbol(symbol);
@@ -998,7 +998,7 @@ function detectWeeklyStoryline(candles) {
   if (latestLow < previousLow && latestClose > previousLow) {
     return {
       status: "DEVELOPING",
-      bias: "NEUTRAL",
+      bias: deriveD1BreakoutBias(d1Candles, d1Dir),
       formation: "PREVIOUS-WEEK-LOW-SWEEP",
       reason: "Previous Weekly Low swept and candle closed above it.",
       key_level: previousLow,
@@ -2996,7 +2996,7 @@ async function buildStorylineReport(rawSymbol) {
     ? detectDailyToH4Ebo(d1Candles, h4Candles)
     : null;
 
-    const rawW1Bias = effectiveW1Storyline?.bias && effectiveW1Storyline.bias !== "NONE" ? effectiveW1Storyline.bias : "NEUTRAL";   const d1Bias = d1Structure?.direction && d1Structure.direction !== "UNCONFIRMED" ? d1Structure.direction : rawW1Bias;   const w1Bias = rawW1Bias;
+    const rawW1Bias = effectiveW1Storyline?.bias && effectiveW1Storyline.bias !== "NONE" ? effectiveW1Storyline.bias : deriveD1BreakoutBias(d1Candles, d1Dir);   const d1Bias = d1Structure?.direction && d1Structure.direction !== "UNCONFIRMED" ? d1Structure.direction : rawW1Bias;   const w1Bias = rawW1Bias;
   const h4Bias = h4Structure?.direction && h4Structure.direction !== "UNCONFIRMED"
     ? h4Structure.direction
     : d1Bias;
@@ -5092,7 +5092,7 @@ function evaluateLastWeekCloseSetup(w1Candles, d1KeyLevels = []) {
   // Bullish: swept prior weekly low and last week closed above prior weekly low
   if (lastLow < prevLow && lastClose > prevLow) {
     return {
-      bias: "NEUTRAL",
+      bias: deriveD1BreakoutBias(d1Candles, d1Dir),
       reason: `Last W1 swept previous weekly Low and close above (${formatPrice(lastClose)} > ${formatPrice(prevLow)})`,
       weekDate: lastWeek.datetime,
       lastWeek
@@ -5229,12 +5229,12 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
       ? w1Setup.bias
       : w1Storyline?.bias === "BULLISH" || w1Storyline?.bias === "BEARISH"
         ? w1Storyline.bias
-        : "NEUTRAL";
+        : deriveD1BreakoutBias(d1Candles, d1Dir);
 
   const d1Dir =
     d1Structure?.direction === "BULLISH" || d1Structure?.direction === "BEARISH"
       ? d1Structure.direction
-      : "NEUTRAL";
+      : deriveD1BreakoutBias(d1Candles, d1Dir);
 
   const d1State = evaluateTfStoryline(d1Candles, {
     bias: w1Bias !== "NEUTRAL" ? w1Bias : d1Dir,
@@ -5264,7 +5264,7 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
       ? activeH4Break.bias
       : h4Structure?.direction === "BULLISH" || h4Structure?.direction === "BEARISH"
         ? h4Structure.direction
-        : "NEUTRAL";
+        : deriveD1BreakoutBias(d1Candles, d1Dir);
 
   const d1BullState = evaluateTfStoryline(d1Candles, { bias: "BULLISH", keyLevels: d1Structure?.keyLevels || [] });   const d1BearState = evaluateTfStoryline(d1Candles, { bias: "BEARISH", keyLevels: d1Structure?.keyLevels || [] });   const tagBreak = (br, bias) => br ? { ...br, bias } : null;   const d1BullBreak = tagBreak(d1BullState?.latestBreak, "BULLISH");   const d1BearBreak = tagBreak(d1BearState?.latestBreak, "BEARISH");   const latestD1Break = pickLatestBreak(d1BullBreak, d1BearBreak) || (d1Break ? { ...d1Break, bias: d1Break.bias || d1BreakBias } : null);   const dBias =     latestD1Break?.bias === "BULLISH" || latestD1Break?.bias === "BEARISH"       ? latestD1Break.bias       : d1Dir;    const h4Bias = h4AlignedBias;
 
@@ -5501,7 +5501,7 @@ async function runPacedMarketScan({
         await pushBucketedH4(symbol,"NEUTRAL","NEUTRAL",null,false);
       }
 
-              const __dRaw=(typeof d1Structure!=="undefined"&&d1Structure&&d1Structure.direction)||detectBodyBreakBias(typeof d1Candles!=="undefined"?d1Candles:[],5);const __wRaw=(typeof w1Setup!=="undefined"&&w1Setup&&w1Setup.bias)||detectBodyBreakBias(typeof w1Candles!=="undefined"?w1Candles:[]);const __d=(__dRaw==="BULLISH"||__dRaw==="BEARISH")?__dRaw:"NEUTRAL";let __w=(__wRaw==="BULLISH"||__wRaw==="BEARISH")?__wRaw:"NEUTRAL";if(__w==="NEUTRAL"&&__d!=="NEUTRAL")__w=__d;if(!bucketedItems.some(x=>x.symbol===symbol))await pushBucketedH4(symbol,__w,__d,(typeof d1Candles!=="undefined"&&Array.isArray(d1Candles)&&d1Candles.length?d1Candles[d1Candles.length-1].close:null),false);
+              const __dRaw=(typeof d1Structure!=="undefined"&&d1Structure&&d1Structure.direction)||detectBodyBreakBias(typeof d1Candles!=="undefined"?d1Candles:[],5);const __wRaw=(typeof w1Setup!=="undefined"&&w1Setup&&w1Setup.bias)||detectBodyBreakBias(typeof w1Candles!=="undefined"?w1Candles:[]);const __d=(__dRaw==="BULLISH"||__dRaw==="BEARISH")?__dRaw: deriveD1BreakoutBias(d1Candles, d1Dir);let __w=(__wRaw==="BULLISH"||__wRaw==="BEARISH")?__wRaw: deriveD1BreakoutBias(d1Candles, d1Dir);if(__w==="NEUTRAL"&&__d!=="NEUTRAL")__w=__d;if(!bucketedItems.some(x=>x.symbol===symbol))await pushBucketedH4(symbol,__w,__d,(typeof d1Candles!=="undefined"&&Array.isArray(d1Candles)&&d1Candles.length?d1Candles[d1Candles.length-1].close:null),false);
 if (matchedCount < targetCount && i < scanList.length - 1) {
         await new Promise((resolve) => setTimeout(resolve, paceMs));
       }
