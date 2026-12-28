@@ -993,7 +993,7 @@ function detectWeeklyStoryline(candles) {
       status: "DEVELOPING",
       bias: "BEARISH",
       formation: "PREVIOUS-WEEK-HIGH-SWEEP",
-      reason: "Previous Weekly High swept and candle closed below it.",
+      reason: c && Number(c.close) < Number(c.open) ? "Previous Weekly High swept and candle closed below it." : "Previous Weekly High swept (close not bearish).",
       key_level: previousHigh,
       first_candle: previous.datetime,
       reaction_date: latest.datetime
