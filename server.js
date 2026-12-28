@@ -556,6 +556,7 @@ function formatChangedSinceLastListLine(entry){let t=String(entry||"").replace(/
 function resolveD1TrendBias(candles, breakBias, fallbackBias) {   const toDir = v => (v === "BULLISH" || v === "BEARISH" ? v : null);   return toDir(breakBias) || deriveD1BreakoutBias(candles, fallbackBias); }
 function getMostRecentBreakBias(c,st){const d=st?.direction||st?.bias;if(!Array.isArray(c)||c.length<4)return d||"NEUTRAL";const sl=c.slice(0,-1).slice(-30);let hi=-1,lo=-1,hv=-1e9,lv=1e9;for(let i=0;i<sl.length;i++){const H=+sl[i].high||+sl[i].close,L=+sl[i].low||+sl[i].close;if(H>=hv){hv=H;hi=i}if(L<=lv){lv=L;lo=i}}const pL=hi>1?Math.min(...sl.slice(Math.max(0,hi-6),hi).map(x=>+x.low||+x.close)):null,pH=lo>1?Math.max(...sl.slice(Math.max(0,lo-6),lo).map(x=>+x.high||+x.close)):null;let ex=null;for(let i=1;i<sl.length;i++){const x=+sl[i].close,o=+sl[i].open||x;if(pH!=null&&x>pH&&x>=o&&i>=lo)ex="BULLISH";else if(pL!=null&&x<pL&&x<=o&&i>=hi)ex="BEARISH"}return ex||d||"NEUTRAL"}
 function resolveCascadingMtfBias(w1C,w1S,d1C,d1S,h4C,h4S){const wBias=getMostRecentBreakBias(w1C,w1S),dBias=getMostRecentBreakBias(d1C,d1S),h4Bias=getMostRecentBreakBias(h4C,h4S),htAligned=wBias!=="NEUTRAL"&&wBias===dBias,fullyAligned=htAligned&&h4Bias===wBias;return{wBias,dBias,h4Bias,htAligned,fullyAligned,state:fullyAligned?"ALIGNED":(htAligned?"PULLBACK_WAIT":"NOT_ALIGNED")}}
+function sanitizeStorylineTargets(bias,wT,dT){let w=wT&&Number.isFinite(Number(wT.price))?{...wT,price:Number(wT.price)}:null,d=dT&&Number.isFinite(Number(dT.price))?{...dT,price:Number(dT.price)}:null;if(w&&d){if(bias==="BULLISH"&&d.price>w.price)d={...d,label:(d.label||"D1 Structure")+" (ext)"};if(bias==="BEARISH"&&d.price<w.price)d={...d,label:(d.label||"D1 Structure")+" (ext)"}}return{w,d}}
 function buildStorylineSetup(pair,side,w1,d1,h4){const dir=side==="BUY"?"buy":side==="SELL"?"sell":null;if(!dir||!w1?.sweep||w1?.breakoutLevel==null||d1?.level==null||!d1?.date||h4?.level==null||!h4?.timeLabel)return null;const h4Phrase=dir==="buy"?"above "+h4.level:"below "+h4.level;const tag=d1.drdLabel||("daily "+(d1.keyLevelType||"A-level")+" "+d1.level);return{pair,side:dir,line:pair+" "+dir+" · DRD at "+tag+" ("+d1.date+") · H4 breakout "+h4Phrase+" ("+h4.timeLabel+")"}}
 function deriveD1BreakoutBias(candles, fallbackBias){const toDir=v=>v==="BULLISH"||v==="BEARISH"?v:null;const fb=toDir(fallbackBias);if(!Array.isArray(candles)||candles.length<2)return fb||"BULLISH";const closed=candles.slice(0,-1);if(!closed.length)return fb||"BULLISH";let lastBreak=null,brokenLevel=null;const scanStart=Math.max(1,closed.length-30);for(let i=scanStart;i<closed.length;i++){const bar=closed[i];const win=closed.slice(Math.max(0,i-14),i);if(!win.length)continue;const prevHigh=Math.max(...win.map(c=>Math.max(Number(c.open??c.close),Number(c.close??c.open))));const prevLow=Math.min(...win.map(c=>Math.min(Number(c.open??c.close),Number(c.close??c.open))));const openPx=Number(bar.open),closePx=Number(bar.close);const bodyTop=Math.max(openPx,closePx),bodyBottom=Math.min(openPx,closePx);if(closePx>openPx&&bodyTop>prevHigh&&(lastBreak!=="BEARISH"||(brokenLevel!==null&&bodyBottom>brokenLevel))){lastBreak="BULLISH";brokenLevel=prevHigh;}else if(closePx<openPx&&bodyBottom<prevLow&&(lastBreak!=="BULLISH"||(brokenLevel!==null&&bodyTop<brokenLevel))){lastBreak="BEARISH";brokenLevel=prevLow;}}if(lastBreak)return lastBreak;if(fb)return fb;const last=closed[closed.length-1];return Number(last.close)>=Number(last.open)?"BULLISH":"BEARISH";}
 
@@ -3764,12 +3765,13 @@ app.post("/webhook", async (req, res) => {
     ? `⏳ <b>30M Breakout (${activeBias}):</b> <i>Watching 30m body closes after H4 tap</i>`
     : `🔒 <b>30M Breakout:</b> <i>Available once H4 external BO & H4 tap occur</i>`;
 
+  const _targets = sanitizeStorylineTargets(storylineReport?.bias, storylineReport?.weeklyTarget, storylineReport?.dailyTarget);
   const targetSummaryLines = [
-    storylineReport?.weeklyTarget
-      ? `🎯 <b>Weekly Target (${storylineReport.weeklyTarget.label}):</b> ${formatPrice(storylineReport.weeklyTarget.price)}`
+    _targets.w
+      ? `🎯 <b>Weekly Target (${_targets.w.label}):</b> ${formatPrice(_targets.w.price)}`
       : null,
-    storylineReport?.dailyTarget
-      ? `📍 <b>Daily Intraday Target (${storylineReport.dailyTarget.label}):</b> ${formatPrice(storylineReport.dailyTarget.price)}`
+    _targets.d
+      ? `📍 <b>Daily Intraday Target (${_targets.d.label}):</b> ${formatPrice(_targets.d.price)}`
       : null
   ].filter(Boolean);
 
