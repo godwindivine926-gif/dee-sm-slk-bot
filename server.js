@@ -5266,7 +5266,7 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
         ? h4Structure.direction
         : "NEUTRAL";
 
-  const d1BullState = evaluateTfStoryline(d1Candles, { bias: "BULLISH", keyLevels: d1Structure?.keyLevels || [] });   const d1BearState = evaluateTfStoryline(d1Candles, { bias: "BEARISH", keyLevels: d1Structure?.keyLevels || [] });   const tagBreak = (br, bias) => br ? { ...br, bias } : null;   const d1BullBreak = tagBreak(d1BullState?.latestBreak, "BULLISH");   const d1BearBreak = tagBreak(d1BearState?.latestBreak, "BEARISH");   const latestD1Break = pickLatestBreak(d1BullBreak, d1BearBreak) || (d1Break ? { ...d1Break, bias: d1Break.bias || d1BreakBias } : null);   const dBias =     latestD1Break?.bias === "BULLISH" || latestD1Break?.bias === "BEARISH"       ? latestD1Break.bias       : d1Dir;    const h4Bias = h4AlignedBias;
+  const d1BullState = evaluateTfStoryline(d1Candles, { bias: "BULLISH", keyLevels: d1Structure?.keyLevels || [] });   const d1BearState = evaluateTfStoryline(d1Candles, { bias: "BEARISH", keyLevels: d1Structure?.keyLevels || [] });   const tagBreak = (br, bias) => br ? { ...br, bias } : null;   const d1BullBreak = tagBreak(d1BullState?.latestBreak, "BULLISH");   const d1BearBreak = tagBreak(d1BearState?.latestBreak, "BEARISH");   const latestD1Break = pickLatestBreak(d1BullBreak, d1BearBreak) || (d1Break ? { ...d1Break, bias: d1Break.bias || d1BreakBias } : null);   const dBias = typeof resolveD1TrendBias === "function" ? resolveD1TrendBias(d1Candles, latestD1Break?.bias, d1Dir) : d1Dir;    const h4Bias = h4AlignedBias;
 
   const closePrice =
     activeH4Break?.close ?? d1Break?.close ?? d1Candles[d1Candles.length - 1]?.close ?? null;
@@ -5475,10 +5475,7 @@ async function runPacedMarketScan({
                 seenInThisScan.add(dedupeKey);
                 matchedCount += 1;
 
-                const dBias =
-                  latestBreak?.bias === "BULLISH" || latestBreak?.bias === "BEARISH"
-                    ? latestBreak.bias
-                    : w1Setup.bias;
+                const dBias = typeof resolveD1TrendBias === "function" ? resolveD1TrendBias(typeof d1Candles !== "undefined" ? d1Candles : (w1Setup?.d1Candles || w1Setup?.candles), latestBreak?.bias, w1Setup.bias) : (latestBreak?.bias === "BULLISH" || latestBreak?.bias === "BEARISH" ? latestBreak.bias : w1Setup.bias);
 
                 await pushBucketedH4(symbol,w1Setup.bias,dBias,latestBreak?.close??null,false);
                   scanItems.push({
