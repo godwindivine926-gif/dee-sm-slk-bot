@@ -998,7 +998,7 @@ function detectWeeklyStoryline(candles) {
   if (latestLow < previousLow && latestClose > previousLow) {
     return {
       status: "DEVELOPING",
-      bias: deriveD1BreakoutBias(d1Candles, d1Dir),
+      bias: "NEUTRAL",
       formation: "PREVIOUS-WEEK-LOW-SWEEP",
       reason: "Previous Weekly Low swept and candle closed above it.",
       key_level: previousLow,
@@ -2996,7 +2996,7 @@ async function buildStorylineReport(rawSymbol) {
     ? detectDailyToH4Ebo(d1Candles, h4Candles)
     : null;
 
-    const rawW1Bias = effectiveW1Storyline?.bias && effectiveW1Storyline.bias !== "NONE" ? effectiveW1Storyline.bias : deriveD1BreakoutBias(d1Candles, d1Dir);   const d1Bias = d1Structure?.direction && d1Structure.direction !== "UNCONFIRMED" ? d1Structure.direction : rawW1Bias;   const w1Bias = rawW1Bias;
+    const rawW1Bias = effectiveW1Storyline?.bias && effectiveW1Storyline.bias !== "NONE" ? effectiveW1Storyline.bias : "NEUTRAL";   const d1Bias = d1Structure?.direction && d1Structure.direction !== "UNCONFIRMED" ? d1Structure.direction : rawW1Bias;   const w1Bias = rawW1Bias;
   const h4Bias = h4Structure?.direction && h4Structure.direction !== "UNCONFIRMED"
     ? h4Structure.direction
     : d1Bias;
@@ -5092,7 +5092,7 @@ function evaluateLastWeekCloseSetup(w1Candles, d1KeyLevels = []) {
   // Bullish: swept prior weekly low and last week closed above prior weekly low
   if (lastLow < prevLow && lastClose > prevLow) {
     return {
-      bias: deriveD1BreakoutBias(d1Candles, d1Dir),
+      bias: "NEUTRAL",
       reason: `Last W1 swept previous weekly Low and close above (${formatPrice(lastClose)} > ${formatPrice(prevLow)})`,
       weekDate: lastWeek.datetime,
       lastWeek
@@ -5229,12 +5229,12 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
       ? w1Setup.bias
       : w1Storyline?.bias === "BULLISH" || w1Storyline?.bias === "BEARISH"
         ? w1Storyline.bias
-        : deriveD1BreakoutBias(d1Candles, d1Dir);
+        : "NEUTRAL";
 
   const d1Dir =
     d1Structure?.direction === "BULLISH" || d1Structure?.direction === "BEARISH"
       ? d1Structure.direction
-      : deriveD1BreakoutBias(d1Candles, d1Dir);
+      : "NEUTRAL";
 
   const d1State = evaluateTfStoryline(d1Candles, {
     bias: w1Bias !== "NEUTRAL" ? w1Bias : d1Dir,
@@ -5264,7 +5264,7 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
       ? activeH4Break.bias
       : h4Structure?.direction === "BULLISH" || h4Structure?.direction === "BEARISH"
         ? h4Structure.direction
-        : deriveD1BreakoutBias(d1Candles, d1Dir);
+        : "NEUTRAL";
 
   const d1BullState = evaluateTfStoryline(d1Candles, { bias: "BULLISH", keyLevels: d1Structure?.keyLevels || [] });   const d1BearState = evaluateTfStoryline(d1Candles, { bias: "BEARISH", keyLevels: d1Structure?.keyLevels || [] });   const tagBreak = (br, bias) => br ? { ...br, bias } : null;   const d1BullBreak = tagBreak(d1BullState?.latestBreak, "BULLISH");   const d1BearBreak = tagBreak(d1BearState?.latestBreak, "BEARISH");   const latestD1Break = pickLatestBreak(d1BullBreak, d1BearBreak) || (d1Break ? { ...d1Break, bias: d1Break.bias || d1BreakBias } : null);   const dBias =     latestD1Break?.bias === "BULLISH" || latestD1Break?.bias === "BEARISH"       ? latestD1Break.bias       : d1Dir;    const h4Bias = h4AlignedBias;
 
@@ -5501,7 +5501,7 @@ async function runPacedMarketScan({
         await pushBucketedH4(symbol,"NEUTRAL","NEUTRAL",null,false);
       }
 
-              const __dRaw=(typeof d1Structure!=="undefined"&&d1Structure&&d1Structure.direction)||detectBodyBreakBias(typeof d1Candles!=="undefined"?d1Candles:[],5);const __wRaw=(typeof w1Setup!=="undefined"&&w1Setup&&w1Setup.bias)||detectBodyBreakBias(typeof w1Candles!=="undefined"?w1Candles:[]);const __d=(__dRaw==="BULLISH"||__dRaw==="BEARISH")?__dRaw: deriveD1BreakoutBias(d1Candles, d1Dir);let __w=(__wRaw==="BULLISH"||__wRaw==="BEARISH")?__wRaw: deriveD1BreakoutBias(d1Candles, d1Dir);if(__w==="NEUTRAL"&&__d!=="NEUTRAL")__w=__d;if(!bucketedItems.some(x=>x.symbol===symbol))await pushBucketedH4(symbol,__w,__d,(typeof d1Candles!=="undefined"&&Array.isArray(d1Candles)&&d1Candles.length?d1Candles[d1Candles.length-1].close:null),false);
+              const __dRaw=(typeof d1Structure!=="undefined"&&d1Structure&&d1Structure.direction)||detectBodyBreakBias(typeof d1Candles!=="undefined"?d1Candles:[],5);const __wRaw=(typeof w1Setup!=="undefined"&&w1Setup&&w1Setup.bias)||detectBodyBreakBias(typeof w1Candles!=="undefined"?w1Candles:[]);const __d=(__dRaw==="BULLISH"||__dRaw==="BEARISH")?__dRaw: "NEUTRAL";let __w=(__wRaw==="BULLISH"||__wRaw==="BEARISH")?__wRaw: "NEUTRAL";if(__w==="NEUTRAL"&&__d!=="NEUTRAL")__w=__d;if(!bucketedItems.some(x=>x.symbol===symbol))await pushBucketedH4(symbol,__w,__d,(typeof d1Candles!=="undefined"&&Array.isArray(d1Candles)&&d1Candles.length?d1Candles[d1Candles.length-1].close:null),false);
 if (matchedCount < targetCount && i < scanList.length - 1) {
         await new Promise((resolve) => setTimeout(resolve, paceMs));
       }
