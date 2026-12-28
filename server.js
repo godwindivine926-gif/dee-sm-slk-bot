@@ -988,12 +988,13 @@ function detectWeeklyStoryline(candles) {
   const latestLow = Number(latest.low);
   const latestClose = Number(latest.close);
 
-  if (latestHigh > previousHigh && latestClose < previousHigh) {
+  const latestOpen = Number(latest.open);
+  if (latestHigh > previousHigh && latestClose < previousHigh && (!Number.isFinite(latestOpen) || latestClose <= latestOpen)) {
     return {
       status: "DEVELOPING",
       bias: "BEARISH",
       formation: "PREVIOUS-WEEK-HIGH-SWEEP",
-      reason: c && Number(c.close) < Number(c.open) ? "Previous Weekly High swept and candle closed below it." : "Previous Weekly High swept (close not bearish).",
+      reason: "Previous Weekly High swept and candle closed below it.",
       key_level: previousHigh,
       first_candle: previous.datetime,
       reaction_date: latest.datetime
