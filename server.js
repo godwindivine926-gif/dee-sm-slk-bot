@@ -593,12 +593,14 @@ async function databaseRequest(path, method = "GET", body = null) {
   return response.data;
 }
 
+const __candleCache = new Map();
 async function getMarketCandles(symbol, interval, outputsize = 150, retries = 2) {
   if (!TWELVE_DATA_API_KEY) {
     throw new Error("TWELVE_DATA_API_KEY is missing.");
   }
 
   const normalizedSym = normalizeSymbol(symbol);
+  const __ck=`${normalizeSymbol(symbol)}|${interval}|${outputsize}`;const __hit=__candleCache.get(__ck);if(__hit&&(Date.now()-__hit.ts)<180000)return __hit.rows;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
@@ -633,7 +635,7 @@ async function getMarketCandles(symbol, interval, outputsize = 150, retries = 2)
         throw new Error(msg);
       }
 
-      return data.values;
+      __candleCache.set(__ck,{ts:Date.now(),rows:data.values});return data.values;
     } catch (error) {
       const status = error?.response?.status;
       const bodyCode = error?.response?.data?.code;
@@ -656,7 +658,7 @@ async function getMarketCandles(symbol, interval, outputsize = 150, retries = 2)
         }
       }
 
-      throw error;
+      if(__hit&&Array.isArray(__hit.rows)&&__hit.rows.length)return __hit.rows;throw error;
     }
   }
 }
