@@ -601,7 +601,7 @@ async function getMarketCandles(symbol, interval, outputsize = 150, retries = 2)
   }
 
   const normalizedSym = normalizeSymbol(symbol);
-  const __ck=`${normalizeSymbol(symbol)}|${interval}|${outputsize}`;const __hit=__candleCache.get(__ck);if(__hit&&(Date.now()-__hit.ts)<1800000)return __hit.rows;
+  const __ck=`${normalizeSymbol(symbol)}|${interval}|${outputsize}`;const __ttl=String(interval).includes("week")||String(interval)==="1w"?120000:300000;const __hit=__candleCache.get(__ck);if(__hit&&(Date.now()-__hit.ts)<__ttl)return __hit.rows;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
