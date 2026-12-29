@@ -5452,7 +5452,7 @@ const pushBucketedH4=async(sym,wB,dB,px,cons)=>{if(bucketedItems.some(x=>x.symbo
                 seenInThisScan.add(dedupeKey);
                 matchedCount += 1;
 
-                const dBias=getMostRecentBreakBias(typeof d1Candles!=="undefined"?d1Candles:(w1Setup?.d1Candles||w1Setup?.candles),typeof d1Structure!=="undefined"?d1Structure:null);
+                const __dSt=(typeof d1Structure!=="undefined"&&d1Structure)?d1Structure:null;const __dStBias=String(__dSt?.direction||__dSt?.bias||"").toUpperCase();const __dBr=getMostRecentBreakBias(typeof d1Candles!=="undefined"?d1Candles:(w1Setup?.d1Candles||w1Setup?.candles),__dSt);dBias=(__dStBias.includes("BEAR")&&__dBr==="BULLISH")?"BEARISH":((__dStBias.includes("BULL")&&__dBr==="BEARISH")?"BULLISH":__dBr);
 
                 await pushBucketedH4(symbol,w1Setup.bias,dBias,latestBreak?.close??null,false);
                   scanItems.push({
