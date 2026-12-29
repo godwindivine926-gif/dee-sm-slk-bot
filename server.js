@@ -5519,14 +5519,22 @@ if (matchedCount < targetCount && i < scanList.length - 1) {
     const reportChunks = splitTelegramReport(compiledReport);
     void (false && scanItems, headerLabel);
 
+    let deliveredAny = false;
     for (const chatId of recipients) {
-      for (let c = 0; c < reportChunks.length; c++) {
-        await sendMessage(chatId, reportChunks[c]);
-        if (c < reportChunks.length - 1) {
-          await new Promise((resolve) => setTimeout(resolve, 400));
+      try {
+        for (let c = 0; c < reportChunks.length; c++) {
+          const sendFn = typeof sendMessageWithRetry === "function" ? sendMessageWithRetry : sendMessage;
+          await sendFn(chatId, reportChunks[c]);
+          if (c < reportChunks.length - 1) {
+            await new Promise((resolve) => setTimeout(resolve, 400));
+          }
         }
+        deliveredAny = true;
+      } catch (sendErr) {
+        console.error("[SCAN SEND] Failed for chatId", chatId, sendErr?.response?.status || sendErr?.status || "", sendErr?.message || sendErr);
       }
     }
+    if (!deliveredAny && recipients.length) { console.warn("[SCAN SEND] No recipients received digest"); }
     Object.assign(lastMarketScanState, nextScanState);
   } finally {
     isMarketScannerRunning = false;
