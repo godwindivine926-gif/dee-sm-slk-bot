@@ -380,8 +380,8 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
   parts.push(["Pullback just ended, price now back in HTF trend (aligned again)", ...(pullbackEnded.length ? pullbackEnded : ["None"])].join("\n"));
   const formattedCons = (consolidations || []).map(line => line.includes("box tight 12-bar H4 range") ? line.replace("box tight 12-bar H4 range", "H4 internal breakout, skip inside range") : line);
   parts.push(["Consolidation, skip breakouts inside", ...(formattedCons.length ? formattedCons : ["None"])].join("\n"));
+  if (Array.isArray(noHtfBias) && noHtfBias.length) { for (const x of noHtfBias) if (!notAligned.includes(x)) notAligned.push(x); }
   parts.push(`Not aligned (W and D disagree): ${notAligned.length ? notAligned.join(", ") : "None"}`);
-  parts.push(`No HTF bias (waiting for D1 body break): ${noHtfBias.length ? noHtfBias.join(", ") : "None"}`);
   parts.push(`Changed since last list: ${changes.length ? changes.map(formatChangedSinceLastListLine).join("; ") : "None"}`);
 
   return parts.join("\n\n");
