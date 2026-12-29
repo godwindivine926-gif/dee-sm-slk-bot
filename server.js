@@ -6033,7 +6033,7 @@ function startWatchlistMonitor() {
           paceMs: typeof MARKET_SCAN_PAIR_DELAY_MS !== "undefined" ? MARKET_SCAN_PAIR_DELAY_MS : 2500,
           triggerLabel: "H4 CLOSE SCAN",
           allowWeekend: true
-        }).catch((err) => console.error("[H4 CLOSE SCAN] Error:", err?.message || err));
+        }).catch((err) => console.error("[H4 CLOSE SCAN] Error:", err?.response?.status || err?.status || "", err?.config?.url || err?.request?.path || "", err?.message || err, err?.response?.data ? JSON.stringify(err.response.data).slice(0,200) : ""));
       }
     }, 60 * 1000);
 
