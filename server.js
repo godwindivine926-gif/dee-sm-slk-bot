@@ -2869,6 +2869,19 @@ function findH4BreakAfterTap(h4Candles, _bias, afterTs = null) {
 
 const {updatePostEboConsolidationMonitor,evaluateH4MonitorState}=require("./h4-monitor");
 
+function deriveWeeklyBreakoutBias(w1,fb){
+  if(Array.isArray(w1)&&w1.length>=3){
+    const b=getMostRecentBreakBias(w1,null);
+    if(b==="BULLISH"||b==="BEARISH")return b;
+    const bb=typeof detectBodyBreakBias==="function"?detectBodyBreakBias(w1,6):"NEUTRAL";
+    if(bb==="BULLISH"||bb==="BEARISH")return bb;
+    const last=w1[w1.length-1],prev=w1[w1.length-2];
+    const lc=Number(last?.close),pl=Number(prev?.low),ph=Number(prev?.high);
+    if(Number.isFinite(lc)&&Number.isFinite(pl)&&lc<pl)return"BEARISH";
+    if(Number.isFinite(lc)&&Number.isFinite(ph)&&lc>ph)return"BULLISH";
+  }
+  return (fb==="BULLISH"||fb==="BEARISH")?fb:"NEUTRAL";
+}
 async function buildStorylineReport(rawSymbol) {
   const symbol = normalizeSymbol(rawSymbol || "GBPUSD");
   
@@ -2930,8 +2943,7 @@ async function buildStorylineReport(rawSymbol) {
     ? detectDailyToH4Ebo(d1Candles, h4Candles)
     : null;
 
-    const __wBo=(Array.isArray(w1Candles)&&w1Candles.length>=4)?getMostRecentBreakBias(w1Candles,null):"NEUTRAL";const rawW1Bias=(__wBo==="BULLISH"||__wBo==="BEARISH")?__wBo:(effectiveW1Storyline?.bias&&effectiveW1Storyline.bias!=="NONE"?effectiveW1Storyline.bias:"NEUTRAL");
-  const w1Bias = rawW1Bias;
+    const w1Bias = deriveWeeklyBreakoutBias(w1Candles, effectiveW1Storyline?.bias);
   const d1Bias = d1Structure?.direction && d1Structure.direction !== "UNCONFIRMED" ? d1Structure.direction : w1Bias;
   const h4Bias = h4Structure?.direction && h4Structure.direction !== "UNCONFIRMED"
     ? h4Structure.direction
