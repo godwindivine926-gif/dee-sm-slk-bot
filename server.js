@@ -3110,7 +3110,10 @@ const isFullyAligned =
       : "🔴"
     : "⚠️";
 
-  const storylineDir = isFullyAligned ? `${alignedBias} ALIGNED` : "NOT ALIGNED";
+  const isD1H4OnlyAligned = !isFullyAligned && hasD1AndH4Aligned && w1Bias === "NEUTRAL";
+  const effectiveAlignedBias = isFullyAligned ? alignedBias : (isD1H4OnlyAligned ? h4BreakoutDirection : null);
+  const effectiveEmoji = effectiveAlignedBias ? (effectiveAlignedBias === "BULLISH" ? "🟢" : "🔴") : "⚠️";
+  const storylineDir = isFullyAligned ? `${alignedBias} ALIGNED` : (isD1H4OnlyAligned ? `${h4BreakoutDirection} ALIGNED (D1+H4)` : "NOT ALIGNED");
 
     const structDir = typeof d1Structure !== "undefined" && (d1Structure?.direction === "BULLISH" || d1Structure?.direction === "BEARISH") ? d1Structure.direction : "";
     const d1BreakDir = d1State.latestBreak?.bias || structDir || (d1Bias === "BULLISH" || d1Bias === "BEARISH" ? d1Bias : "");
@@ -3155,13 +3158,15 @@ const isFullyAligned =
   } else if (h4Confirmed) {
     sequenceStatus = `<b>Status: H4 breakout (${h4BreakoutDirection}) confirmed, waiting for ${d1Bias} alignment</b>`;
   } else if ((d1Bias === "BULLISH" || d1Bias === "BEARISH") && w1Bias === "NEUTRAL") {
-    sequenceStatus = `<b>Status: W1 NEUTRAL — ${d1Bias} D1 bias active, waiting for H4 (24h) alignment in ${d1Bias} direction</b>`;
+    sequenceStatus = isD1H4OnlyAligned
+      ? `<b>Status: ALIGNED (D1 + H4 ${h4BreakoutDirection}, no W1 breakout) — bias active</b>`
+      : `<b>Status: W1 NEUTRAL — ${d1Bias} D1 bias active, waiting for H4 (24h) alignment in ${d1Bias} direction</b>`;
   } else {
     sequenceStatus = `<b>Status: Waiting on full W1 > D1 > H4 sequence</b>`;
   }
 
   const fullMessage = [
-    `${storylineEmoji} <b>${storylineDir} STORYLINE —</b>`,
+    `${effectiveEmoji} <b>${storylineDir} STORYLINE —</b>`,
     `<b>${symbol} · W1 > D1 > H4</b>`,
     "",
     w1Summary,
@@ -3199,8 +3204,8 @@ const isFullyAligned =
     d1Bias,
     h4Bias: h4BreakoutDirection || "NONE",
     h4BreakoutDirection,
-    isFullyAligned,
-    alignedBias,
+    isFullyAligned: Boolean(isFullyAligned || isD1H4OnlyAligned),
+    alignedBias: effectiveAlignedBias,
     weeklyTarget,
     dailyTarget,
         fullMessage,
