@@ -2871,7 +2871,7 @@ const {updatePostEboConsolidationMonitor,evaluateH4MonitorState}=require("./h4-m
 
 function deriveWeeklyBreakoutBias(w1,fb){
   if(Array.isArray(w1)&&w1.length>=3){
-    const b=getMostRecentBreakBias(w1,null);
+    const b=typeof getMostRecentBreakBias==="function"?getMostRecentBreakBias(w1,null):"NEUTRAL";
     if(b==="BULLISH"||b==="BEARISH")return b;
     const bb=typeof detectBodyBreakBias==="function"?detectBodyBreakBias(w1,6):"NEUTRAL";
     if(bb==="BULLISH"||bb==="BEARISH")return bb;
@@ -2880,7 +2880,7 @@ function deriveWeeklyBreakoutBias(w1,fb){
     if(Number.isFinite(lc)&&Number.isFinite(pl)&&lc<pl)return"BEARISH";
     if(Number.isFinite(lc)&&Number.isFinite(ph)&&lc>ph)return"BULLISH";
   }
-  return (fb==="BULLISH"||fb==="BEARISH")?fb:"NEUTRAL";
+  return "NEUTRAL";
 }
 async function buildStorylineReport(rawSymbol) {
   const symbol = normalizeSymbol(rawSymbol || "GBPUSD");
