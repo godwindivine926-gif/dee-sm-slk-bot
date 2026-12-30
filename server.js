@@ -5327,6 +5327,7 @@ async function runDailyAlignedScan({
   }
 }
 
+function isTapInDailyPd(candles,bias){if(!Array.isArray(candles)||candles.length<3)return null;const last=candles[candles.length-1];const hi=Number(last?.high),lo=Number(last?.low),cl=Number(last?.close);if(![hi,lo,cl].every(Number.isFinite))return null;const win=candles.slice(-20,-1).map(c=>Number(c?.close)).filter(Number.isFinite);if(win.length<2)return null;const minP=Math.min(...win),maxP=Math.max(...win);const mid=(minP+maxP)/2;if(bias==="BULLISH")return cl<=mid||lo<=mid;if(bias==="BEARISH")return cl>=mid||hi>=mid;return null;}
 async function runPacedMarketScan({
   targetCount = MARKET_SCAN_TARGET_COUNT,
   paceMs = MARKET_SCAN_PAIR_DELAY_MS,
