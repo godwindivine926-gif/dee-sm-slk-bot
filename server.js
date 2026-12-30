@@ -2966,11 +2966,8 @@ const latestPrice = h4Candles?.[h4Candles.length - 1]?.close
     ? `📍 <b>Daily Intraday Target (${dailyTarget.label}):</b> ${dailyTarget.price}`
     : `📍 <b>Daily Intraday Target:</b> —`;
   
-    const w1Summary = effectiveW1Storyline?.reason
-    ? `W1: ${effectiveW1Storyline.bias || "NEUTRAL"} — ${effectiveW1Storyline.reason} · ${formatBreakDate12h(effectiveW1Storyline.reaction_date || latestW1?.datetime)}`
-    : effectiveW1Storyline?.formation
-      ? `W1: ${effectiveW1Storyline.formation} (${effectiveW1Storyline.bias || "NEUTRAL"}) · ${formatBreakDate12h(effectiveW1Storyline.reaction_date || latestW1?.datetime)}`
-      : `W1: ${w1Bias} · ${latestW1 ? formatBreakDate12h(latestW1.datetime) : "N/A"}`;
+    const __wBoTag = (effectiveW1Storyline?.reason && String(effectiveW1Storyline.bias).toUpperCase() === w1Bias) ? effectiveW1Storyline.reason : "latest W1 breakout structure";
+  const w1Summary = `W1: ${w1Bias} — ${__wBoTag} · ${formatBreakDate12h(effectiveW1Storyline?.reaction_date || latestW1?.datetime)}`;
   
   const w1d1Setup = w1ToD1?.latest_setup || null;
   const d1h4Setup = d1ToH4?.latest_setup || null;
