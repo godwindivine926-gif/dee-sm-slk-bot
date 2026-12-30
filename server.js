@@ -2870,16 +2870,12 @@ function findH4BreakAfterTap(h4Candles, _bias, afterTs = null) {
 const {updatePostEboConsolidationMonitor,evaluateH4MonitorState}=require("./h4-monitor");
 
 function deriveWeeklyBreakoutBias(w1,fb){
-  if(Array.isArray(w1)&&w1.length>=3){
-    const b=typeof getMostRecentBreakBias==="function"?getMostRecentBreakBias(w1,null):"NEUTRAL";
-    if(b==="BULLISH"||b==="BEARISH")return b;
-    const bb=typeof detectBodyBreakBias==="function"?detectBodyBreakBias(w1,6):"NEUTRAL";
-    if(bb==="BULLISH"||bb==="BEARISH")return bb;
-    const last=w1[w1.length-1],prev=w1[w1.length-2];
-    const lc=Number(last?.close),pl=Number(prev?.low),ph=Number(prev?.high);
-    if(Number.isFinite(lc)&&Number.isFinite(pl)&&lc<pl)return"BEARISH";
-    if(Number.isFinite(lc)&&Number.isFinite(ph)&&lc>ph)return"BULLISH";
-  }
+  if(!Array.isArray(w1)||w1.length<4)return "NEUTRAL";
+  const closed=w1.slice(0,-1);
+  const b=typeof getMostRecentBreakBias==="function"?getMostRecentBreakBias(closed,null):"NEUTRAL";
+  if(b==="BULLISH"||b==="BEARISH")return b;
+  const bb=typeof detectBodyBreakBias==="function"?detectBodyBreakBias(closed,6):"NEUTRAL";
+  if(bb==="BULLISH"||bb==="BEARISH")return bb;
   return "NEUTRAL";
 }
 function findLatestBreakoutCandle(candles,lookback=8){if(!Array.isArray(candles)||candles.length<3)return null;const n=Math.min(lookback,candles.length-1);for(let i=candles.length-1;i>=Math.max(1,candles.length-n);i--){const c=candles[i],lc=Number(c?.close);if(!Number.isFinite(lc))continue;const prior=candles.slice(Math.max(0,i-8),i);if(!prior.length)continue;const hi=Math.max(...prior.map(candleBodyTop));const lo=Math.min(...prior.map(candleBodyBottom));if(lc>hi||lc<lo)return c;}return null;}
