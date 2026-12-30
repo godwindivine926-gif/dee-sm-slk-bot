@@ -940,32 +940,7 @@ function detectWeeklyStoryline(candles) {
   const latestClose = Number(latest.close);
 
   const latestOpen = Number(latest.open);
-  if (latestHigh > previousHigh && latestClose < previousHigh && (!Number.isFinite(latestOpen) || latestClose <= latestOpen)) {
-    return {
-      status: "DEVELOPING",
-      bias: "BEARISH",
-      formation: "PREVIOUS-WEEK-HIGH-SWEEP",
-      reason: "Previous Weekly High swept and candle closed below it.",
-      key_level: previousHigh,
-      first_candle: previous.datetime,
-      reaction_date: latest.datetime
-    };
-  }
-
-  if (latestLow < previousLow && latestClose > previousLow) {
-    return {
-      status: "DEVELOPING",
-      bias: "NEUTRAL",
-      bias: "BULLISH",
-      formation: "PREVIOUS-WEEK-LOW-SWEEP",
-      reason: "Previous Weekly Low swept and candle closed above it.",
-      key_level: previousLow,
-      first_candle: previous.datetime,
-      reaction_date: latest.datetime
-    };
-  }
-
-  const previousColor = candleColor(previous);
+    const previousColor = candleColor(previous);
   const latestColor = candleColor(latest);
 
   if (previousColor === "BULLISH" && latestColor === "BEARISH") {
@@ -5043,27 +5018,7 @@ function evaluateLastWeekCloseSetup(w1Candles, d1KeyLevels = []) {
     return null;
   }
 
-  // Bearish: swept prior weekly high and last week closed below prior weekly high
-  if (lastHigh > prevHigh && lastClose < prevHigh) {
-    return {
-      bias: "BEARISH",
-      reason: `Last W1 swept previous weekly high close below (${formatPrice(lastClose)} < ${formatPrice(prevHigh)})`,
-      weekDate: lastWeek.datetime,
-      lastWeek
-    };
-  }
-
-  // Bullish: swept prior weekly low and last week closed above prior weekly low
-  if (lastLow < prevLow && lastClose > prevLow) {
-    return {
-      bias: "BULLISH",
-      reason: `Last W1 swept previous weekly Low and close above (${formatPrice(lastClose)} > ${formatPrice(prevLow)})`,
-      weekDate: lastWeek.datetime,
-      lastWeek
-    };
-  }
-
-  // Check if last week's close respected/reacted at a relevant key level
+    // Check if last week's close respected/reacted at a relevant key level
   const matchingKeyLevel = Array.isArray(d1KeyLevels)
     ? [...d1KeyLevels]
         .reverse()
@@ -5467,14 +5422,14 @@ const pushBucketedH4=async(sym,wB,dB,px,cons)=>{if(bucketedItems.some(x=>x.symbo
       }
 
               function resolveThreeWayWeeklyBias(w1C,w1S,d1C){const raw=Array.isArray(w1C)?w1C.filter(x=>x&&Number.isFinite(Number(x.high))&&Number.isFinite(Number(x.low))&&Number.isFinite(Number(x.close))):[];const __wCutoffMs=Date.now()-(122*24*60*60*1000);const __wRecent=raw.filter(x=>{const t=Number(x?.time??x?.timestamp??x?.openTime??0);if(!t)return true;const ms=t<1e12?t*1000:t;return ms>=__wCutoffMs;});const c=(__wRecent.length>=6?__wRecent:raw).slice(-18);const setupBias=(w1S&&(w1S.bias==="BULLISH"||w1S.bias==="BEARISH"))?w1S.bias:"NONE";let sweepBias="NONE";if(c.length>=5){const prev=c.slice(-9,-2);const recent=c.slice(-2);if(prev.length>=3){const hi=Math.max(...prev.map(x=>Number(x.high)));const lo=Math.min(...prev.map(x=>Number(x.low)));for(let k=recent.length-1;k>=0;k--){const b=recent[k],bh=Number(b.high),bl=Number(b.low),bc=Number(b.close);if(bh>hi&&bc<=hi){sweepBias="BEARISH";break;}if(bl<lo&&bc>=lo){sweepBias="BULLISH";break;}}}}let breakBias="NONE";if(c.length>=3&&typeof getMostRecentBreakBias==="function"){const br=getMostRecentBreakBias(c.slice(-10),w1S);if(br==="BULLISH"||br==="BEARISH")breakBias=br;}let tapBias="NONE";if(c.length>=3&&typeof detectWeeklyKeyLevelTapStoryline==="function"){let tap=detectWeeklyKeyLevelTapStoryline(c.slice(-12));if((!tap||!(tap.bias==="BULLISH"||tap.bias==="BEARISH"))&&c.length>=4){tap=detectWeeklyKeyLevelTapStoryline(c.slice(-13,-1));}if(tap&&(tap.bias==="BULLISH"||tap.bias==="BEARISH"))tapBias=tap.bias;}const __wBodyBreak=(()=>{if(c.length<4||typeof candleBodyTop!=="function"||typeof candleBodyBottom!=="function")return"NONE";const last=c[c.length-1];const lc=Number(last.close);const prior=c.slice(-9,-1);if(!prior.length)return"NONE";const pTop=Math.max(...prior.map(candleBodyTop));const pBot=Math.min(...prior.map(candleBodyBottom));if(lc>pTop)return"BULLISH";if(lc<pBot)return"BEARISH";return"NONE";})();
-const votes=[setupBias,sweepBias,breakBias,__wBodyBreak,tapBias].filter(v=>v==="BULLISH"||v==="BEARISH");
+const votes=[setupBias,breakBias,__wBodyBreak].filter(v=>v==="BULLISH"||v==="BEARISH");
 const bull=votes.filter(v=>v==="BULLISH").length;
 const bear=votes.filter(v=>v==="BEARISH").length;
 const hasConflict=bull>0&&bear>0;
 const effBreak=(breakBias==="BULLISH"||breakBias==="BEARISH")?breakBias:__wBodyBreak;
 let bias="NEUTRAL",source="W1_NONE";
 if(effBreak==="BULLISH"||effBreak==="BEARISH"){bias=effBreak;source="W1_BREAK";}
-else if((sweepBias==="BULLISH"||sweepBias==="BEARISH")&&!(hasConflict&&tapBias!=="NONE"&&tapBias!==sweepBias)){bias=sweepBias;source=hasConflict?"W1_CONFLICT_SWEEP":"W1_SWEEP";}else if(hasConflict){bias="NEUTRAL";source="W1_CONFLICT";}
+else if(hasConflict){bias="NEUTRAL";source="W1_CONFLICT";}
 else if(bull>bear){bias="BULLISH";source="W1_TAP";}
 else if(bear>bull){bias="BEARISH";source="W1_TAP";}
 return{bias,source,meta:{setup:setupBias,sweep:sweepBias,break:breakBias,bodyBreak:__wBodyBreak,tap:tapBias,conflict:hasConflict}};
