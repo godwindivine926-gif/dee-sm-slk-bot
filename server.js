@@ -2897,7 +2897,7 @@ async function buildStorylineReport(rawSymbol) {
     filterCompletedWeeklyCandles(rawW1).candles,
     d1Candles
   );
-  w1Candles = prepareStorylineCandles(mergedW1, { excludeWeekends: false });
+  const w1Candles = prepareStorylineCandles(mergedW1, { excludeWeekends: false });
   
     const directW1 = w1Candles.length >= 2 ? detectWeeklyStoryline(w1Candles) : null;
   const tapW1 = w1Candles.length >= 3 ? detectWeeklyKeyLevelTapStoryline(w1Candles) : null;
@@ -2966,8 +2966,7 @@ const latestPrice = h4Candles?.[h4Candles.length - 1]?.close
     ? `📍 <b>Daily Intraday Target (${dailyTarget.label}):</b> ${dailyTarget.price}`
     : `📍 <b>Daily Intraday Target:</b> —`;
   
-    const __wBoTag = (effectiveW1Storyline?.reason && String(effectiveW1Storyline.bias).toUpperCase() === w1Bias) ? effectiveW1Storyline.reason : "latest W1 breakout structure";
-  const w1Summary = `W1: ${w1Bias} — ${__wBoTag} · ${formatBreakDate12h(effectiveW1Storyline?.reaction_date || latestW1?.datetime)}`;
+    const w1Summary = `W1: ${w1Bias} — breakout bias · ${formatBreakDate12h(effectiveW1Storyline?.reaction_date || latestW1?.datetime)}`;
   
   const w1d1Setup = w1ToD1?.latest_setup || null;
   const d1h4Setup = d1ToH4?.latest_setup || null;
@@ -5617,7 +5616,7 @@ function evaluateH4BreakoutInDirection(
   minTimestamp = null
 ) {
   if (!Array.isArray(h4Candles) || h4Candles.length < 3) return null;
-  if (bias !== "BULLISH" && bias !== "BEARISH") return latestBreak;
+  if (bias !== "BULLISH" && bias !== "BEARISH") return null;
 
   const parseBoundMs = (val) => {
     if (val === null || val === undefined || val === "") return NaN;
