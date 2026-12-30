@@ -2882,6 +2882,7 @@ function deriveWeeklyBreakoutBias(w1,fb){
   }
   return "NEUTRAL";
 }
+function findLatestBreakoutCandle(candles,lookback=8){if(!Array.isArray(candles)||candles.length<3)return null;const n=Math.min(lookback,candles.length-1);for(let i=candles.length-1;i>=Math.max(1,candles.length-n);i--){const c=candles[i],lc=Number(c?.close);if(!Number.isFinite(lc))continue;const prior=candles.slice(Math.max(0,i-8),i);if(!prior.length)continue;const hi=Math.max(...prior.map(candleBodyTop));const lo=Math.min(...prior.map(candleBodyBottom));if(lc>hi||lc<lo)return c;}return null;}
 async function buildStorylineReport(rawSymbol) {
   const symbol = normalizeSymbol(rawSymbol || "GBPUSD");
   
@@ -2966,7 +2967,10 @@ const latestPrice = h4Candles?.[h4Candles.length - 1]?.close
     ? `📍 <b>Daily Intraday Target (${dailyTarget.label}):</b> ${dailyTarget.price}`
     : `📍 <b>Daily Intraday Target:</b> —`;
   
-    const w1Summary = `W1: ${w1Bias} — breakout bias · ${formatBreakDate12h(effectiveW1Storyline?.reaction_date || latestW1?.datetime)}`;
+    const __wBoCandle = (w1Bias === "BULLISH" || w1Bias === "BEARISH") ? findLatestBreakoutCandle(w1Candles, 12) : null;
+  const __wDateLabel = __wBoCandle?.datetime ? formatBreakDate12h(__wBoCandle.datetime) : "no active W1 break";
+  const __wDetail = (w1Bias === "BULLISH" || w1Bias === "BEARISH") ? "breakout bias" : "no breakout";
+  const w1Summary = `W1: ${w1Bias} — ${__wDetail} · ${__wDateLabel}`;
   
   const w1d1Setup = w1ToD1?.latest_setup || null;
   const d1h4Setup = d1ToH4?.latest_setup || null;
