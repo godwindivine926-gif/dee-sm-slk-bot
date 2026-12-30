@@ -2932,6 +2932,7 @@ async function buildStorylineReport(rawSymbol) {
 
     const __wBo=(Array.isArray(w1Candles)&&w1Candles.length>=4)?getMostRecentBreakBias(w1Candles,null):"NEUTRAL";const rawW1Bias=(__wBo==="BULLISH"||__wBo==="BEARISH")?__wBo:(effectiveW1Storyline?.bias&&effectiveW1Storyline.bias!=="NONE"?effectiveW1Storyline.bias:"NEUTRAL");
   const w1Bias = rawW1Bias;
+  const d1Bias = d1Structure?.direction && d1Structure.direction !== "UNCONFIRMED" ? d1Structure.direction : w1Bias;
   const h4Bias = h4Structure?.direction && h4Structure.direction !== "UNCONFIRMED"
     ? h4Structure.direction
     : d1Bias;
