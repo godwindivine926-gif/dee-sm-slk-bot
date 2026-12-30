@@ -2796,11 +2796,12 @@ function deriveWeeklyBreakoutBias(w1,fb){
   const closed=w1.slice(0,-1);
   const b=typeof getMostRecentBreakBias==="function"?getMostRecentBreakBias(closed,null):"NEUTRAL";
   if(b==="BULLISH"||b==="BEARISH")return b;
-  const bb=typeof detectBodyBreakBias==="function"?detectBodyBreakBias(closed,6):"NEUTRAL";
+  const bb=typeof detectBodyBreakBias==="function"?detectBodyBreakBias(closed,20):"NEUTRAL";
   if(bb==="BULLISH"||bb==="BEARISH")return bb;
   return "NEUTRAL";
 }
 function findLatestBreakoutCandle(candles,lookback=8){if(!Array.isArray(candles)||candles.length<3)return null;const n=Math.min(lookback,candles.length-1);for(let i=candles.length-1;i>=Math.max(1,candles.length-n);i--){const c=candles[i],lc=Number(c?.close);if(!Number.isFinite(lc))continue;const prior=candles.slice(Math.max(0,i-8),i);if(!prior.length)continue;const hi=Math.max(...prior.map(candleBodyTop));const lo=Math.min(...prior.map(candleBodyBottom));if(lc>hi||lc<lo)return c;}return null;}
+const findLatestD1Break20=(cs,bias)=>typeof findLatestStructuralBreak==="function"&&Array.isArray(cs)&&cs.length>=3?findLatestStructuralBreak(cs.slice(-21),bias)||findLatestBreakoutCandle(cs,20):null;
 const findLatestStructuralBreak=(cs,bias)=>{if(!Array.isArray(cs)||cs.length<3)return null;const sws=identifySwings(cs);const want=bias==="BEARISH"?"SWING_LOW":bias==="BULLISH"?"SWING_HIGH":null;if(!want)return null;let hit=null;for(let i=1;i<cs.length;i++){const c=cs[i],cl=Number(c?.close);if(!Number.isFinite(cl))continue;const sw=sws.filter(x=>x.index<i&&x.type===want).slice(-1)[0];if(sw&&((want==="SWING_HIGH"&&cl>sw.level)||(want==="SWING_LOW"&&cl<sw.level)))hit=c;}return hit;};
 async function buildStorylineReport(rawSymbol) {
   const symbol = normalizeSymbol(rawSymbol || "GBPUSD");
