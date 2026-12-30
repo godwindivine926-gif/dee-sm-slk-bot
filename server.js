@@ -1,3 +1,4 @@
+const fs=require("fs");
 function formatChangedSinceLastListLine(item){if(!item)return "";const parts=[];if(item.wBias)parts.push("W:"+item.wBias);if(item.dBias)parts.push("D:"+item.dBias);if(item.h4Bias)parts.push("H4:"+item.h4Bias);return parts.length?(" ("+parts.join(" ")+")"):"";}
 function getMostRecentBreakBias(candles,struct){if(Array.isArray(candles)&&candles.length>=5&&typeof candleBodyTop==="function"&&typeof candleBodyBottom==="function"){const last=candles[candles.length-1];const lc=Number(last?.close);const prior=candles.slice(-9,-1);if(Number.isFinite(lc)&&prior.length>=3){const hi=Math.max(...prior.map(candleBodyTop));const lo=Math.min(...prior.map(candleBodyBottom));if(lc>hi)return"BULLISH";if(lc<lo)return"BEARISH";}}const raw=struct?.direction||struct?.bias||"";const u=String(raw).toUpperCase();if(u.includes("BULL"))return"BULLISH";if(u.includes("BEAR"))return"BEARISH";return"NEUTRAL";}
 const {GoogleGenAI}=require("@google/genai");const aiChatSessions=new Map();function getAiClient(){const k=process.env.GEMINI_API_KEY;return k?new GoogleGenAI({apiKey:k}):null;}async function askGeminiFallback(chatId,text){const ai=getAiClient();if(!ai)return null;const k=String(chatId);let c=aiChatSessions.get(k);if(!c){c=ai.chats.create({model:"gemini-3.5-flash-lite",config:{systemInstruction:"You are DEE SM SLK BOT AI. Be concise, direct, helpful."}});aiChatSessions.set(k,c);}const r=await c.sendMessage({message:text});return r&&r.text?String(r.text).trim():null;}
@@ -39,6 +40,7 @@ const supabaseHeaders = {
 };
 
 const activeChecks = new Set();
+let d1Candles;
 
 // =====================================
 // GENERAL HELPERS
@@ -954,6 +956,7 @@ function detectWeeklyStoryline(candles) {
     return {
       status: "DEVELOPING",
       bias: "NEUTRAL",
+      bias: "BULLISH",
       formation: "PREVIOUS-WEEK-LOW-SWEEP",
       reason: "Previous Weekly Low swept and candle closed above it.",
       key_level: previousLow,
@@ -3332,7 +3335,7 @@ async function runScheduledBotJobs(targetChatId) {
   // 2a. Daily 7:00 AM WAT scan trigger disabled (handled by 4H-close consolidated scan)
 
 
-void runTargetedH4PullbackCheck(async(sym)=>{const c=await getMarketCandles(sym,"4h",60);if(!Array.isArray(c)||c.length<10)return null;const st=detectDailyStructure(c);return{h4Bias:st&&st.bias||null,close:c[c.length-1].close,candles:c};});
+void runTargetedH4PullbackCheck(async(sym)=>{const c=await getMarketCandles(sym,"4h",60);if(!Array.isArray(c)||c.length<10)return null;const st=detectDailyStructure(c);return{h4Bias:st&&st.direction||null,close:c[c.length-1].close,candles:c};});
 
   try{const hm=getWatHourMinute();const todayKey=getWatDateString(0);(async()=>{const list=[];if(process.env.NEWS_CHAT_ID)list.push(...String(process.env.NEWS_CHAT_ID).split(",").map(x=>x.trim()).filter(Boolean));if(typeof getActiveTargetChatIds==="function"){try{const r=await getActiveTargetChatIds();if(Array.isArray(r))list.push(...r);}catch(e){console.warn("[NEWS TARGETS] getActiveTargetChatIds err:",e?.message||e);}}if(!list.length&&typeof getAllBroadcastChatIds==="function"){try{const r=await getAllBroadcastChatIds();if(Array.isArray(r))list.push(...r);}catch(e){console.warn("[NEWS TARGETS] getAllBroadcastChatIds err:",e?.message||e);}}if(!list.length&&typeof BROADCAST_CHAT_ID!=="undefined"&&BROADCAST_CHAT_ID)list.push(BROADCAST_CHAT_ID);const targets=[...new Set(list.map(String).filter(Boolean))];if(!targets.length){console.warn("[NEWS TICK] No target chat IDs resolved for",todayKey,hm);return;}const run=async(mode,tag,slotKey,slotVal)=>{let ok=0;for(const id of targets){try{await sendRedFolderDigest(mode,id);ok++;}catch(e){console.error(tag,id,e&&e.message||e);}await new Promise(r=>setTimeout(r,1500));}console.log(tag,"done:",{ok,total:targets.length,slotVal});if(ok>0&&slotKey)lastNewsDigestSlot[slotKey]=slotVal;};const wr=getWatWeekRange(),sun=new Date(new Date().toLocaleString("en-US",{timeZone:"Africa/Lagos"})).getDay()===0;if(((sun&&hm.hour===17&&hm.minute>=55)||(hm.hour===7&&hm.minute>=55))&&lastNewsDigestSlot.weekly!==wr.start){await run("week","[NEWS WEEKLY]","weekly",wr.start);}if(hm.hour===8&&hm.minute<=15&&lastNewsDigestSlot.morning!==todayKey){await run("today","[NEWS 08:00]","morning",todayKey);}if(hm.hour===18&&hm.minute<=15&&lastNewsDigestSlot.evening!==todayKey){await run("tomorrow","[NEWS 18:00]","evening",todayKey);}})().catch(e=>console.error("[NEWS TICK ASYNC]",e?.message||e));}catch(e){console.error("[NEWS TICK]",e&&e.message||e);}
 // 2b. Daily 7:00 PM WAT scan trigger disabled (handled by 4H-close consolidated scan)
@@ -4405,7 +4408,7 @@ const sentAlertKeys = new Set();
 let isMonitorRunning = false;
 let hasCompletedInitialSeed = false;
 
-function isCryptoWeekendSymbol(sym){const u=String(sym||"").toUpperCase();const base=u.split("/")[0].replace(/(USDT|USDC|USD|PERP)$/i,"");return ["BTC","ETH","SOL","XRP","BNB","ADA","DOGE","AVAX","LINK","DOT","LTC","TRX","TON","SUI","NEAR","APT","ATOM","UNI","XLM","BCH","ETC","FIL","ARB","OP","PEPE","SHIB"].includes(base)||u.endsWith("USDT")||u.endsWith("USDC");}function isWeekendWat(){return !isWeekdayInWat();}
+function isCryptoWeekendSymbol(sym){const u=String(sym||"").toUpperCase();const base=u.split("/")[0].replace(/(USDT|USDC|USD|PERP)$/i,"");return ["BTC","ETH","SOL","XRP","BNB","ADA","DOGE","AVAX","LINK","DOT","LTC","TRX","TON","SUI","NEAR","APT","ATOM","UNI","XLM","BCH","ETC","FIL","ARB","OP","PEPE","SHIB"].includes(base)||u.endsWith("USDT")||u.endsWith("USDC");}function isWeekendWatFlag(){return !isWeekdayInWat();}
 function isWeekdayInWat(referenceDate = new Date()) {
   const wat = getWatParts(referenceDate);
   if (!wat) return true;
@@ -5050,7 +5053,7 @@ function evaluateLastWeekCloseSetup(w1Candles, d1KeyLevels = []) {
   // Bullish: swept prior weekly low and last week closed above prior weekly low
   if (lastLow < prevLow && lastClose > prevLow) {
     return {
-      bias: "NEUTRAL",
+      bias: "BULLISH",
       reason: `Last W1 swept previous weekly Low and close above (${formatPrice(lastClose)} > ${formatPrice(prevLow)})`,
       weekDate: lastWeek.datetime,
       lastWeek
@@ -5324,7 +5327,7 @@ async function runDailyAlignedScan({
 
     const headerLabel = typeof formatH4CloseHeaderWat === "function" ? formatH4CloseHeaderWat() : `${triggerLabel} · ${formatWatTimestamp()}`;
     const nextScanState = {};
-    const compiledReport = buildConsolidatedScanReport(bucketedItems.length?bucketedItems:scanItems, lastMarketScanState, headerLabel, nextScanState);
+    const compiledReport = buildConsolidatedScanReport((typeof bucketedItems!=="undefined"&&bucketedItems.length)?bucketedItems:scanItems, lastMarketScanState, headerLabel, nextScanState);
     lastDailyScanFollowupState.headerLabel = headerLabel;
     lastDailyScanFollowupState.items = scanItems.filter((it) => { const prev = lastMarketScanState[it.symbol]; return prev && (prev.bucket === "PULLBACK" || prev.bucket === "NOT_ALIGNED"); }).map((it) => ({ ...it, bucket: lastMarketScanState[it.symbol].bucket }));
     lastDailyScanFollowupState.bySymbol = new Map(lastDailyScanFollowupState.items.map((it) => [it.symbol, it]));
@@ -5481,7 +5484,7 @@ if (matchedCount < targetCount && i < scanList.length - 1) {
 
     const headerLabel = typeof formatH4CloseHeaderWat === "function" ? formatH4CloseHeaderWat() : `${triggerLabel} · ${formatWatTimestamp()}`;
     const nextScanState = {};
-    const compiledReport = buildConsolidatedScanReport(bucketedItems.length?bucketedItems:scanItems, lastMarketScanState, headerLabel, nextScanState);
+    const compiledReport = buildConsolidatedScanReport((typeof bucketedItems!=="undefined"&&bucketedItems.length)?bucketedItems:scanItems, lastMarketScanState, headerLabel, nextScanState);
     const reportChunks = splitTelegramReport(compiledReport);
     void (false && scanItems, headerLabel);
 
