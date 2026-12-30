@@ -2886,7 +2886,7 @@ const latestPrice = h4Candles?.[h4Candles.length - 1]?.close
     ? `📍 <b>Daily Intraday Target (${dailyTarget.label}):</b> ${dailyTarget.price}`
     : `📍 <b>Daily Intraday Target:</b> —`;
   
-    const __wBoCandle = (w1Bias === "BULLISH" || w1Bias === "BEARISH") ? (findLatestStructuralBreak(w1Candles, w1Bias) || findLatestBreakoutCandle(w1Candles, 12)) : null;
+    const __wBoCandle = (w1Bias === "BULLISH" || w1Bias === "BEARISH") ? (findLatestStructuralBreak(w1Candles, w1Bias) || findLatestBreakoutCandle(w1Candles, 20)) : null;
   const __wDateLabel = __wBoCandle?.datetime ? formatBreakDate12h(__wBoCandle.datetime) : "no active W1 break";
   const __wDetail = (w1Bias === "BULLISH" || w1Bias === "BEARISH") ? "breakout bias" : "no breakout";
   const w1Summary = `W1: ${w1Bias} — ${__wDetail} · ${__wDateLabel}`;
@@ -3020,7 +3020,8 @@ const isAtOrAfterTap = evDate => {
 
 const isFullyAligned =
   hasD1AndH4Aligned &&
-  (w1Bias === d1Bias || w1Bias === "NEUTRAL");
+  (w1Bias === "BULLISH" || w1Bias === "BEARISH") &&
+  w1Bias === d1Bias;
   
   const alignedBias = isFullyAligned ? h4BreakoutDirection : null;
 
