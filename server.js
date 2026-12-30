@@ -889,33 +889,7 @@ function filterCompletedH4Candles(rawCandles, options = {}) {
     .sort((a, b) => a.datetime.localeCompare(b.datetime));
 }
 
-function formatBreakDate12h(rawDate) {
-  if (!rawDate) return "N/A";
-  const str = String(rawDate).trim();
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
-    return str;
-  }
-
-  const normalizedIso = str.includes("T")
-    ? (str.endsWith("Z") || /[+-]\d{2}:?\d{2}$/.test(str) ? str : `${str}Z`)
-    : `${str.replace(" ", "T")}Z`;
-
-  const parsedDate = new Date(normalizedIso);
-  if (Number.isNaN(parsedDate.getTime())) return str;
-
-  const formatted = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Africa/Lagos",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true
-  }).format(parsedDate);
-
-  return `${formatted.replace(",", "")} WAT`;
-}
+function formatBreakDate12h(rawDate, offsetHours = 0) {   if (rawDate === null || rawDate === undefined || rawDate === "") return "N/A";   if (typeof rawDate === "string" && /\bWAT\b/i.test(rawDate)) return rawDate.trim();    let parsedDate;   if (typeof rawDate === "number" || /^\d{10,13}$/.test(String(rawDate).trim())) {     const n = Number(rawDate);     parsedDate = new Date(n < 1e12 ? n * 1000 : n);   } else {     const str = String(rawDate).trim();     if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;     const hasTz = /(Z|[+-]\d{2}:?\d{2})$/i.test(str);     const normalizedIso = str.includes("T")       ? (hasTz ? str : `${str}Z`)       : `${str.replace(" ", "T")}${hasTz ? "" : "Z"}`;     parsedDate = new Date(normalizedIso);     if (Number.isNaN(parsedDate.getTime())) return str;   }    if (Number.isNaN(parsedDate.getTime())) return String(rawDate);   if (Number(offsetHours)) {     parsedDate = new Date(parsedDate.getTime() + Number(offsetHours) * 3600 * 1000);   }    const formatted = new Intl.DateTimeFormat("en-US", {     timeZone: "Africa/Lagos",     year: "numeric",     month: "2-digit",     day: "2-digit",     hour: "2-digit",     minute: "2-digit",     hour12: true   }).format(parsedDate);    return `${formatted.replace(",", "")} WAT`; }
 
 // =====================================
 // W1 STORYLINE & WEEKLY KEY LEVELS
