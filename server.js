@@ -3049,13 +3049,14 @@ const isAtOrAfterTap = evDate => {
     return Number.isFinite(evTs) ? evTs >= bodyTapTs : true;
   };
   
+    const h4AnchorTs = Number.isFinite(effectiveTapTs) ? effectiveTapTs : breakTs;
     let h4Confirmed = null;
-  if (d1State.hasBreak && activeRetestTap && Array.isArray(h4Candles) && Number.isFinite(effectiveTapTs)) {
-    const afterTapBreak = findH4BreakAfterTap(h4Candles, d1Bias, effectiveTapTs);
+  if (d1State.hasBreak && Array.isArray(h4Candles) && Number.isFinite(h4AnchorTs)) {
+    const afterTapBreak = findH4BreakAfterTap(h4Candles, d1Bias, h4AnchorTs);
     
     const fallbackH4Break =
       !afterTapBreak && typeof evaluateH4BreakoutInDirection === "function"
-        ? evaluateH4BreakoutInDirection(h4Candles, d1Bias, effectiveTapTs)
+        ? evaluateH4BreakoutInDirection(h4Candles, d1Bias, h4AnchorTs)
         : null;
 
     const rawFallbackTime =
@@ -3063,9 +3064,9 @@ const isAtOrAfterTap = evDate => {
     const fallbackTs = rawFallbackTime ? new Date(rawFallbackTime).getTime() : NaN;
 
     const tapMs =
-      typeof effectiveTapTs === "number" && effectiveTapTs < 1e12
-        ? effectiveTapTs * 1000
-        : Number(effectiveTapTs);
+      typeof h4AnchorTs === "number" && h4AnchorTs < 1e12
+        ? h4AnchorTs * 1000
+        : Number(h4AnchorTs);
 
     const validFallbackBreak =
       fallbackH4Break &&
@@ -3132,8 +3133,8 @@ const isFullyAligned =
       )}</b>${formattedTapDate ? ` · ${formattedTapDate}` : ""}`
     : null;
 
-    let h4BreakLine = `H4 break: <i>Locked until D1 breaks & taps a key level</i>`;
-  if (d1State.hasBreak && activeRetestTap) {
+    let h4BreakLine = `H4 break: <i>Locked until D1 breaks</i>`;
+  if (d1State.hasBreak) {
     if (h4Confirmed) {
       const h4Dir = h4BreakoutDirection || d1Bias || "";
       const h4Label = h4Dir
