@@ -2794,11 +2794,16 @@ function findH4BreakAfterTap(h4Candles, bias = null, afterTs = null) {
 function deriveWeeklyBreakoutBias(w1,fb){
   if(!Array.isArray(w1)||w1.length<4)return "NEUTRAL";
   const closed=w1.slice(0,-1);
-  const b=typeof getMostRecentBreakBias==="function"?getMostRecentBreakBias(closed,null):"NEUTRAL";
-  if(b==="BULLISH"||b==="BEARISH")return b;
+  const win=closed.slice(-20);
+  if(typeof findLatestStructuralBreak==="function"){
+    if(findLatestStructuralBreak(win,"BULLISH")&&!findLatestStructuralBreak(win,"BEARISH"))return "BULLISH";
+    if(findLatestStructuralBreak(win,"BEARISH")&&!findLatestStructuralBreak(win,"BULLISH"))return "BEARISH";
+  }
   const bb=typeof detectBodyBreakBias==="function"?detectBodyBreakBias(closed,20):"NEUTRAL";
   if(bb==="BULLISH"||bb==="BEARISH")return bb;
-  return "NEUTRAL";
+  const b=typeof getMostRecentBreakBias==="function"?getMostRecentBreakBias(closed,null):"NEUTRAL";
+  if(b==="BULLISH"||b==="BEARISH")return b;
+  return (fb==="BULLISH"||fb==="BEARISH")?fb:"NEUTRAL";
 }
 function findLatestBreakoutCandle(candles,lookback=8){if(!Array.isArray(candles)||candles.length<3)return null;const n=Math.min(lookback,candles.length-1);for(let i=candles.length-1;i>=Math.max(1,candles.length-n);i--){const c=candles[i],lc=Number(c?.close);if(!Number.isFinite(lc))continue;const prior=candles.slice(Math.max(0,i-8),i);if(!prior.length)continue;const hi=Math.max(...prior.map(candleBodyTop));const lo=Math.min(...prior.map(candleBodyBottom));if(lc>hi||lc<lo)return c;}return null;}
 const findLatestD1Break20=(cs,bias)=>typeof findLatestStructuralBreak==="function"&&Array.isArray(cs)&&cs.length>=3?findLatestStructuralBreak(cs.slice(-21),bias)||findLatestBreakoutCandle(cs,20):null;
