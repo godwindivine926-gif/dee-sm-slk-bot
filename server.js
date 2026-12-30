@@ -2930,7 +2930,8 @@ async function buildStorylineReport(rawSymbol) {
     ? detectDailyToH4Ebo(d1Candles, h4Candles)
     : null;
 
-    const rawW1Bias = effectiveW1Storyline?.bias && effectiveW1Storyline.bias !== "NONE" ? effectiveW1Storyline.bias : "NEUTRAL";   const d1Bias = d1Structure?.direction && d1Structure.direction !== "UNCONFIRMED" ? d1Structure.direction : rawW1Bias;   const w1Bias = rawW1Bias;
+    const __wBo=(Array.isArray(w1Candles)&&w1Candles.length>=4)?getMostRecentBreakBias(w1Candles,null):"NEUTRAL";const rawW1Bias=(__wBo==="BULLISH"||__wBo==="BEARISH")?__wBo:(effectiveW1Storyline?.bias&&effectiveW1Storyline.bias!=="NONE"?effectiveW1Storyline.bias:"NEUTRAL");
+  const w1Bias = rawW1Bias;
   const h4Bias = h4Structure?.direction && h4Structure.direction !== "UNCONFIRMED"
     ? h4Structure.direction
     : d1Bias;
@@ -5143,12 +5144,8 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
   const w1Setup = evaluateLastWeekCloseSetup(w1Candles, d1Structure?.keyLevels || []);
   const w1Storyline = w1Candles.length >= 2 ? detectWeeklyStoryline(w1Candles) : null;
 
-  const w1Bias =
-    w1Setup?.bias === "BULLISH" || w1Setup?.bias === "BEARISH"
-      ? w1Setup.bias
-      : w1Storyline?.bias === "BULLISH" || w1Storyline?.bias === "BEARISH"
-        ? w1Storyline.bias
-        : "NEUTRAL";
+  const __wEvalBo=(Array.isArray(w1Candles)&&w1Candles.length>=4)?getMostRecentBreakBias(w1Candles,null):"NEUTRAL";
+  const w1Bias=(__wEvalBo==="BULLISH"||__wEvalBo==="BEARISH")?__wEvalBo:(w1Setup?.bias==="BULLISH"||w1Setup?.bias==="BEARISH"?w1Setup.bias:(w1Storyline?.bias==="BULLISH"||w1Storyline?.bias==="BEARISH"?w1Storyline.bias:"NEUTRAL"));
 
   const d1Dir =
     d1Structure?.direction === "BULLISH" || d1Structure?.direction === "BEARISH"
