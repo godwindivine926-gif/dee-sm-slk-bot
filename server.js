@@ -556,19 +556,6 @@ const lastNewsDigestSlot={morning:"",evening:""}; function getWatDateString(offs
 async function broadcastToActiveRecipients(text,opts={},paceMs=60){if(typeof getActiveTargetChatIds!=="function"||typeof sendMessage!=="function")return;const rawIds=await getActiveTargetChatIds();const ids=[...new Set((Array.isArray(rawIds)?rawIds:[]).map(String).filter(Boolean))];const sendFn=typeof sendMessageWithRetry==="function"?sendMessageWithRetry:sendMessage;let ok=0,blocked=0;for(const id of ids){try{await sendFn(id,text,opts);ok++;}catch(e){const code=e?.response?.status||e?.status||e?.code;if(code===403||/403|blocked|kicked|deactivated/i.test(String(e?.message||""))){blocked++;console.warn("[NEWS BROADCAST] Skipping inactive/403 chat",id);}else{const ra=Number(e?.response?.data?.parameters?.retry_after||0);if(ra>0)await new Promise(r=>setTimeout(r,(ra+1)*1000));console.error("[NEWS BROADCAST] Failed chat",id,code||"",e?.message||e);}}if(paceMs>0)await new Promise(r=>setTimeout(r,paceMs));}console.log("[NEWS BROADCAST] Done:",{sent:ok,skipped403:blocked,total:ids.length});}
 async function sendMessage(chatId, text, replyMarkup = null){   const rawText = String(text ?? "");   const hasHtml = /<\/?(b|i|u|s|code|pre|a|blockquote)(\s|>)/i.test(rawText);   let attempt = 0;   let useHtml = hasHtml;   while (true) {     try {       const payload = { chat_id: chatId, text: rawText };       if (useHtml) payload.parse_mode = "HTML";       if (replyMarkup) payload.reply_markup = replyMarkup;       const res = await axios.post(`${TELEGRAM_API}/sendMessage`, payload);       return res.data;     } catch (err) {       const status = err?.response?.status;       const desc = String(err?.response?.data?.description || "");       if (useHtml && status === 400 && /parse entities/i.test(desc)) {         useHtml = false;         continue;       }       attempt += 1;       if (attempt >= 3) throw err;       await new Promise(r => setTimeout(r, 400 * attempt));     }   } }
 
-const ENTRY_BLOCK_OWNER_ID = "7041812602";
-
-async function sendPrivateEntryBlock(text, replyMarkup = null) {
-  const targetId = String(process.env.ENTRY_BLOCK_CHAT_ID || ENTRY_BLOCK_OWNER_ID).trim();
-  // Hard guard: negative IDs in Telegram are groups/supergroups/channels
-  if (!targetId || targetId.startsWith("-") || targetId !== ENTRY_BLOCK_OWNER_ID) {
-    console.warn("[ENTRY_BLOCK_GUARD] Blocked non-owner target:", targetId);
-    return null;
-  }
-  const opts = replyMarkup ? { reply_markup: replyMarkup } : {};
-  return sendMessageWithRetry(targetId, text, opts, 3);
-}
-
 async function databaseRequest(path, method = "GET", body = null) {
   const dbKey = SUPABASE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY; if (!SUPABASE_URL || !dbKey) {
     throw new Error("Supabase configuration is missing.");
