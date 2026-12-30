@@ -2781,7 +2781,8 @@ function detectDevelopingD1TapAfterBreak(liveD1Candles, d1State, bias) {
           ? devHigh >= kl.low && devLow <= kl.high
           : devLow <= kl.high && devHigh >= kl.low;
 
-    if (physicalTouch) {
+    const meaningPullback = bias === "BEARISH" ? devHigh > breakLevel : bias === "BULLISH" ? devLow < breakLevel : true;
+    if (physicalTouch && meaningPullback) {
       return {
         label: kl.label,
         level: kl.price,
@@ -3160,6 +3161,8 @@ const isFullyAligned =
         : `<b>Status: NOT ALIGNED (W1/D1 mismatch)</b>`;
   } else if (h4BreakoutDirection && h4BreakoutDirection !== d1Bias) {
     sequenceStatus = `<b>Status: CONFLICTING — H4 breakout is ${h4BreakoutDirection}, while D1 is ${d1Bias} / W1 is ${w1Bias || "NEUTRAL"} (not confirmed)</b>`;
+  } else if ((w1Bias==="BULLISH"||w1Bias==="BEARISH")&&(d1Bias==="BULLISH"||d1Bias==="BEARISH")&&w1Bias!==d1Bias) {
+    sequenceStatus = `<b>Status: NOT ALIGNED — W1 (${w1Bias}) and D1 (${d1Bias}) disagree</b>`;
   } else if (h4Confirmed) {
     sequenceStatus = `<b>Status: H4 breakout (${h4BreakoutDirection}) confirmed, waiting for ${d1Bias} alignment</b>`;
   } else if ((d1Bias === "BULLISH" || d1Bias === "BEARISH") && w1Bias === "NEUTRAL") {
