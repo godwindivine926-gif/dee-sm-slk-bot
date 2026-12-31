@@ -637,7 +637,7 @@ async function getMarketCandles(symbol, interval, outputsize = 150, retries = 2)
   }
 
   const normalizedSym = normalizeSymbol(symbol);
-  const __ck=`${normalizedSym}|${interval}|${outputsize}`;const __ttl=String(interval).includes("week")||String(interval)==="1w"?120000:300000;const __hit=__candleCache.get(__ck);if(__hit&&(Date.now()-__hit.ts)<__ttl)return __hit.rows;
+  const __h4Bucket=String(interval)==="4h"?Math.floor(Date.now()/14400000):"raw";const __ck=`${normalizedSym}|${interval}|${outputsize}|${__h4Bucket}`;const __ttl=String(interval).includes("week")||String(interval)==="1w"?120000:300000;const __hit=__candleCache.get(__ck);if(__hit&&(Date.now()-__hit.ts)<__ttl)return __hit.rows;
   if (SECONDARY_FEED_SYMBOLS.has(normalizedSym) && (process.env.FCS_API_KEY||process.env.OANDA_API_TOKEN||process.env.SECONDARY_CANDLE_URL)) {
     try {
       const secRows = await fetchSecondaryBrokerCandles(normalizedSym, interval, outputsize);
