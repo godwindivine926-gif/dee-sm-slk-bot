@@ -235,6 +235,7 @@ async function analyzeSymbolWithRetry(symbol, analyzeSymbolFn, maxRetries = 3) {
 }
 
  function resolveLatestH4Break(data, lookback = 8) {   if (!data || typeof data !== "object") return null;   const candidates = [     data.h4Candles,     data.h4,     data.candles && data.candles.h4,     data.ohlc && data.ohlc.h4   ];   const h4Candles = candidates.find((c) => Array.isArray(c) && c.length >= 2);   if (!h4Candles) return null;   let dir = "NEUTRAL";   if (typeof detectBodyBreakBias === "function") {     dir = detectBodyBreakBias(h4Candles, lookback);   }   if ((dir !== "BULLISH" && dir !== "BEARISH") && typeof getMostRecentBreakBias === "function") {     const closed = typeof closedOnlyCandles === "function" ? closedOnlyCandles(h4Candles) : h4Candles.slice(0, -1);     dir = getMostRecentBreakBias(closed, null);   }   if (dir === "BULLISH" || dir === "BEARISH") {     return { dir, source: "h4_closed_body_break" };   }   return null; } 
+ const dailyHtfScanCache = new Map(); function getCurrentWatDayKey() {   if (typeof getWatDateString === "function") return getWatDateString(0);   const parts = new Intl.DateTimeFormat("en-CA", {     timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit"   }).formatToParts(new Date());   const y = parts.find(x => x.type === "year")?.value || "";   const m = parts.find(x => x.type === "month")?.value || "";   const d = parts.find(x => x.type === "day")?.value || "";   return `${y}-${m}-${d}`; }  
 async function runFullMarketScan(symbols, analyzeSymbolFn, { concurrency = SCAN_CONCURRENCY, staggerMs = SCAN_STAGGER_MS } = {}) {
   const results = [];
   let index = 0;
@@ -247,8 +248,7 @@ async function runFullMarketScan(symbols, analyzeSymbolFn, { concurrency = SCAN_
         await new Promise((r) => setTimeout(r, staggerMs));
       }
       const data = await analyzeSymbolWithRetry(sym, analyzeSymbolFn);
-      if (data && data.symbol) {
-        const h4Break = resolveLatestH4Break(data, 8);         if (h4Break) {           data.h4Bias = h4Break.dir;           data.h4BreakDir = h4Break.dir;           data.h4BreakDetected = true;         } else {           data.h4BreakDetected = false;         }         results.push(data);
+      if (data && data.symbol) {         const dayKey = getCurrentWatDayKey();         const cacheKey = `${dayKey}:${String(data.symbol).toUpperCase()}`;         const cachedHtf = dailyHtfScanCache.get(cacheKey);         if (cachedHtf && cachedHtf.dayKey === dayKey) {           if (cachedHtf.wBias) data.wBias = cachedHtf.wBias;           if (cachedHtf.dBias) data.dBias = cachedHtf.dBias;           if (cachedHtf.wCandles && !data.wCandles) data.wCandles = cachedHtf.wCandles;           if (cachedHtf.dCandles && !data.dCandles) data.dCandles = cachedHtf.dCandles;           data.htfCacheHit = true;         } else {           dailyHtfScanCache.set(cacheKey, {             dayKey,             wBias: data.wBias,             dBias: data.dBias,             wCandles: data.wCandles,             dCandles: data.dCandles           });           data.htfCacheHit = false;         }         const h4Break = resolveLatestH4Break(data, 8);         if (h4Break) {           data.h4Bias = h4Break.dir;           data.h4BreakDir = h4Break.dir;           data.h4BreakDetected = true;         } else {           data.h4BreakDetected = false;         }         results.push(data);
       }
     }
   }
