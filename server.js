@@ -234,6 +234,23 @@ async function analyzeSymbolWithRetry(symbol, analyzeSymbolFn, maxRetries = 3) {
   }
 }
 
+function detectAnyTimeframeBreakout(candles, { lookback = 1, includeWicks = false } = {}) {
+  const list = typeof closedOnlyCandles === "function" ? closedOnlyCandles(candles) : (Array.isArray(candles) ? candles : []);
+  if (!Array.isArray(list) || list.length < 2) return "NEUTRAL";
+  const last = list[list.length - 1];
+  const closePrice = Number(last?.close);
+  if (!Number.isFinite(closePrice)) return "NEUTRAL";
+  const n = Math.max(1, Number(lookback) || 1);
+  const prior = list.slice(-(n + 1), -1);
+  if (!prior.length) return "NEUTRAL";
+  const topFn = includeWicks ? (c) => Math.max(Number(c?.high ?? c?.close ?? -Infinity), Number(c?.open ?? c?.close ?? -Infinity)) : candleBodyTop;
+  const botFn = includeWicks ? (c) => Math.min(Number(c?.low ?? c?.close ?? Infinity), Number(c?.open ?? c?.close ?? Infinity)) : candleBodyBottom;
+  const prevHigh = Math.max(...prior.map(topFn).filter(Number.isFinite));
+  const prevLow = Math.min(...prior.map(botFn).filter(Number.isFinite));
+  if (Number.isFinite(prevHigh) && closePrice > prevHigh) return "BULLISH";
+  if (Number.isFinite(prevLow) && closePrice < prevLow) return "BEARISH";
+  return "NEUTRAL";
+}
  function resolveLatestH4Break(data, lookback = 8) {   if (!data || typeof data !== "object") return null;   const candidates = [     data.h4Candles,     data.h4,     data.candles && data.candles.h4,     data.ohlc && data.ohlc.h4   ];   const h4Candles = candidates.find((c) => Array.isArray(c) && c.length >= 2);   if (!h4Candles) return null;   let dir = "NEUTRAL";   if (typeof detectBodyBreakBias === "function") {     dir = detectBodyBreakBias(h4Candles, lookback);   }   if ((dir !== "BULLISH" && dir !== "BEARISH") && typeof getMostRecentBreakBias === "function") {     const closed = typeof closedOnlyCandles === "function" ? closedOnlyCandles(h4Candles) : h4Candles.slice(0, -1);     dir = getMostRecentBreakBias(closed, null);   }   if (dir === "BULLISH" || dir === "BEARISH") {     return { dir, source: "h4_closed_body_break" };   }   return null; } 
  const dailyHtfScanCache = new Map(); function getCurrentWatDayKey() {   if (typeof getWatDateString === "function") return getWatDateString(0);   const parts = new Intl.DateTimeFormat("en-CA", {     timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit"   }).formatToParts(new Date());   const y = parts.find(x => x.type === "year")?.value || "";   const m = parts.find(x => x.type === "month")?.value || "";   const d = parts.find(x => x.type === "day")?.value || "";   return `${y}-${m}-${d}`; }  
 async function runFullMarketScan(symbols, analyzeSymbolFn, { concurrency = SCAN_CONCURRENCY, staggerMs = SCAN_STAGGER_MS } = {}) {
@@ -295,6 +312,9 @@ function formatH4CloseHeaderWat(d = new Date()) {
 }
  function candleBodyTop(c) {   return Math.max(Number(c?.open ?? c?.close ?? 0), Number(c?.close ?? c?.open ?? 0)); } function candleBodyBottom(c) {   return Math.min(Number(c?.open ?? c?.close ?? 0), Number(c?.close ?? c?.open ?? 0)); } function detectBodyBreakBias(candles, lookback = 8) { const __c = closedOnlyCandles(candles); if (!Array.isArray(__c) || __c.length < 2) return "NEUTRAL"; const last = __c[__c.length - 1]; const candlesRef = __c; const lastClose = Number(last?.close); if (!Number.isFinite(lastClose)) return "NEUTRAL"; const prior = candlesRef.slice(-(lookback + 1), -1); if (!prior.length) return "NEUTRAL"; const prevBodyHigh = Math.max(...prior.map(candleBodyTop)); const prevBodyLow = Math.min(...prior.map(candleBodyBottom)); if (lastClose > prevBodyHigh) return "BULLISH"; if (lastClose < prevBodyLow) return "BEARISH"; return "NEUTRAL"; }
 function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLabel = "", nextStateOut = null) {
+  const __seenSym = new Set();
+  const __dedupedScanItems = (Array.isArray(scanItems) ? scanItems : []).filter((it) => { const k = String(it?.symbol || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (!k || __seenSym.has(k)) return false; __seenSym.add(k); return true; });
+  scanItems = __dedupedScanItems;
   const alignedSells = [];
   const alignedBuys = [];
   const justAligned = [];
@@ -338,7 +358,6 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
     } else if (isBearAligned) {
       bucket = "ALIGNED";
       bias = "BEARISH";
-      alignedSells.push(symbol);
       const prevBucket = previousStateMap && previousStateMap[symbol] && previousStateMap[symbol].bucket;       const promotedFromPullback = (prevBucket === "PULLBACK" || item?.pullbackEnded || item?.bucket === "PULLBACK_ENDED") && !item?.__h4Conflict;       if (promotedFromPullback || justRealigned) {         bucket = "PULLBACK_ENDED";         const pricePart = closePrice != null ? ` · closed ${closePrice}` : "";         const timePart = closeTimeLabel ? ` at ${closeTimeLabel}` : "";         justAligned.push(`${symbol} · sell${pricePart}${timePart}`);       } else {         alignedSells.push(symbol);       }     } else if (isBullAligned) {       bucket = "ALIGNED";       bias = "BULLISH";       const prevBucket = previousStateMap && previousStateMap[symbol] && previousStateMap[symbol].bucket;       const promotedFromPullback = (prevBucket === "PULLBACK" || item?.pullbackEnded || item?.bucket === "PULLBACK_ENDED") && !item?.__h4Conflict;       if (promotedFromPullback || justRealigned) {         bucket = "PULLBACK_ENDED";         const pricePart = closePrice != null ? ` · closed ${closePrice}` : "";         const timePart = closeTimeLabel ? ` at ${closeTimeLabel}` : "";         justAligned.push(`${symbol} · buy${pricePart}${timePart}`);       } else {         alignedBuys.push(symbol);       }
     } else if (wdDisagree) {
       bucket = "NOT_ALIGNED";
@@ -361,9 +380,7 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
   parts.push(["Aligned sells (W↓ D↓ H4↓)", ...(alignedSells.length ? alignedSells : ["None"])].join("\n"));
   parts.push(["Aligned buys (W↑ D↑ H4↑)", ...(alignedBuys.length ? alignedBuys : ["None"])].join("\n"));
 
-  if (justAligned.length > 0) {
-    parts.push(["Pullback just ended, price now back in HTF trend (aligned again)", ...justAligned].join("\n"));
-  }
+  parts.push(["Pullback just ended, price now back in HTF trend (aligned again)", ...(justAligned.length ? justAligned : ["None"])].join("\n"));
 
   parts.push(["Pullback, wait (no buy, no sell)", ...(pullbacks.length ? pullbacks : ["None"])].join("\n"));
   if (Array.isArray(noHtfBias) && noHtfBias.length) { for (const x of noHtfBias) if (!notAligned.includes(x)) notAligned.push(x); }
