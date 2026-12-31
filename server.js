@@ -195,8 +195,8 @@ function getScannerSymbols(extraSymbols = []) {
   return [...new Set(combined.map((s) => String(s || "").trim().toUpperCase()).filter(Boolean))];
 }
 
-const SCAN_CONCURRENCY = 2;
-const SCAN_STAGGER_MS = 350;
+const SCAN_CONCURRENCY = 1;
+const SCAN_STAGGER_MS = 8000;
 const TELEGRAM_SAFE_MAX_CHARS = 3600;
 
 function isRetryableScanError(err) {
