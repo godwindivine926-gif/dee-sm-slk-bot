@@ -3100,7 +3100,7 @@ const hasCisdH4Conflict = Boolean(h4BreakoutDirection && typeof h4CisdFallback =
       const h4Label = h4Dir
         ? h4Confirmed.type.replace(/^H4\s+/, `H4 ${h4Dir} `)
         : h4Confirmed.type;
-      h4BreakLine = `${h4Label} @ <b>${formatPrice(h4Confirmed.price)}</b> · ${formatBreakDate12h(h4Confirmed.datetime)}`;
+      const __effH4Dir = (typeof hasCisdH4Conflict !== "undefined" && hasCisdH4Conflict && (h4CisdFallback === "BULLISH" || h4CisdFallback === "BEARISH")) ? h4CisdFallback : h4Dir; const __effLabel = __effH4Dir ? h4Confirmed.type.replace(/^H4\s+/, `H4 ${__effH4Dir} `) : h4Label; const __conflictTag = (typeof hasCisdH4Conflict !== "undefined" && hasCisdH4Conflict) ? ` <i>(CISD/swing override from ${h4Dir || h4BreakoutDirection})</i>` : ""; h4BreakLine = `${__effLabel} @ <b>${formatPrice(h4Confirmed.price)}</b> · ${formatBreakDate12h(h4Confirmed.datetime)}${__conflictTag}`;
     } else {
       h4BreakLine = `H4 break: <i>Watching for ${d1Bias} H4 breakout (external BO preferred)</i>`;
     }
