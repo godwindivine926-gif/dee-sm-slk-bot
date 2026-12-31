@@ -7,3 +7,4 @@ node_modules/
 .bh-history/
 .npm/
 data/ebo-monitor.json
+.last_scan_state.json
