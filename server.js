@@ -276,6 +276,26 @@ function detectAnyTimeframeBreakout(candles, { lookback = 1, includeWicks = fals
   if (Number.isFinite(prevLow) && closePrice < prevLow) return "BEARISH";
   return "NEUTRAL";
 }
+function resolveLatestD1Break(data, { swingLookback = 5, cisdLookback = 6 } = {}) {
+  if (!data || typeof data !== "object") return null;
+  const candidates = [
+    data.d1Candles,
+    data.d1,
+    data.dailyCandles,
+    data.candles && data.candles.d1,
+    data.ohlc && data.ohlc.d1
+  ];
+  const d1Candles = candidates.find((c) => Array.isArray(c) && c.length >= 3);
+  if (!d1Candles) return null;
+  let dir = typeof detectBodyBreakBias === "function" ? detectBodyBreakBias(d1Candles, 8) : "NEUTRAL";
+  if (dir !== "BULLISH" && dir !== "BEARISH" && typeof detectCisdOrSwingBreakout === "function") {
+    dir = detectCisdOrSwingBreakout(d1Candles, { swingLookback, cisdLookback });
+  }
+  if (dir === "BULLISH" || dir === "BEARISH") {
+    return { dir, source: "d1_cisd_swing_break" };
+  }
+  return null;
+}
  function resolveLatestH4Break(data, lookback = 8) {   if (!data || typeof data !== "object") return null;   const candidates = [     data.h4Candles,     data.h4,     data.candles && data.candles.h4,     data.ohlc && data.ohlc.h4   ];   const h4Candles = candidates.find((c) => Array.isArray(c) && c.length >= 2);   if (!h4Candles) return null;   let dir = "NEUTRAL";   if (typeof detectBodyBreakBias === "function") {     dir = detectBodyBreakBias(h4Candles, lookback);   }   if ((dir !== "BULLISH" && dir !== "BEARISH") && typeof getMostRecentBreakBias === "function") {     const closed = typeof closedOnlyCandles === "function" ? closedOnlyCandles(h4Candles) : h4Candles.slice(0, -1);     dir = getMostRecentBreakBias(closed, null);   }   if (dir === "BULLISH" || dir === "BEARISH") {     return { dir, source: "h4_closed_body_break" };   }   return null; } 
  const dailyHtfScanCache = new Map(); function getCurrentWatDayKey() {   if (typeof getWatDateString === "function") return getWatDateString(0);   const parts = new Intl.DateTimeFormat("en-CA", {     timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit"   }).formatToParts(new Date());   const y = parts.find(x => x.type === "year")?.value || "";   const m = parts.find(x => x.type === "month")?.value || "";   const d = parts.find(x => x.type === "day")?.value || "";   return `${y}-${m}-${d}`; }  
 async function runFullMarketScan(symbols, analyzeSymbolFn, { concurrency = SCAN_CONCURRENCY, staggerMs = SCAN_STAGGER_MS } = {}) {
