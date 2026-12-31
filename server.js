@@ -629,7 +629,7 @@ async function databaseRequest(path, method = "GET", body = null) {
 }
 
 const SECONDARY_FEED_SYMBOLS = new Set((process.env.SECONDARY_FEED_SYMBOLS || "XAUUSD,XAGUSD").split(",").map(s=>normalizeSymbol(s)).filter(Boolean)); function mapIntervalToOanda(interval){const k=String(interval||"").toLowerCase();if(k==="4h"||k==="h4")return"H4";if(k==="1day"||k==="1d"||k==="d1")return"D";if(k==="1week"||k==="1w"||k==="w1")return"W";return"H4";} async function fetchFcsCandles(sym,iv,n){const k=process.env.FCS_API_KEY;if(!k)return null;const p=sym.length===6?sym.slice(0,3)+"/"+sym.slice(3):sym;const r=await axios.get("https://api-v4.fcsapi.com/forex/history",{params:{symbol:p,period:iv,length:Math.min(300,Number(n)||150),access_key:k},timeout:15000});const rows=Array.isArray(r.data?.response)?r.data.response:Object.values(r.data?.response||{});const m=rows.filter(x=>x&&x.o!=null).map(x=>({datetime:String(x.tm||x.t||""),open:String(x.o),high:String(x.h),low:String(x.l),close:String(x.c)}));return m.length>=10?m:null;}
-async function fetchSecondaryBrokerCandles(symbol, interval, outputsize = 150){   const norm = normalizeSymbol(symbol);   if(process.env.FCS_API_KEY){const f=await fetchFcsCandles(norm,interval,outputsize);if(f)return f;}
+async function fetchSecondaryBrokerCandles(symbol, interval, outputsize = 150){   const norm = normalizeSymbol(symbol);   if(process.env.FCS_API_KEY&&String(interval).toLowerCase()==="4h"){const f=await fetchFcsCandles(norm,interval,outputsize);if(f)return f;}
   if (process.env.SECONDARY_CANDLE_URL) {     const u = new URL(process.env.SECONDARY_CANDLE_URL);     u.searchParams.set("symbol", norm);     u.searchParams.set("interval", String(interval));     u.searchParams.set("limit", String(outputsize));     const r = await axios.get(u.toString(), { timeout: 15000 });     const rows = Array.isArray(r.data?.candles) ? r.data.candles : (Array.isArray(r.data) ? r.data : []);     if (rows.length >= 10) return rows;   }   const token = process.env.OANDA_API_TOKEN;   if (!token) return null;   const host = String(process.env.OANDA_ENV || "practice").toLowerCase() === "live" ? "https://api-fxtrade.oanda.com" : "https://api-fxpractice.oanda.com";   const inst = norm.length === 6 ? `${norm.slice(0,3)}_${norm.slice(3)}` : norm.replace("/","_");   const gran = mapIntervalToOanda(interval);   const resp = await axios.get(`${host}/v3/instruments/${encodeURIComponent(inst)}/candles`, {     params: { count: Math.min(500, Math.max(20, Number(outputsize) || 150)), granularity: gran, price: "M" },     headers: { Authorization: `Bearer ${token}` },     timeout: 15000   });   const list = Array.isArray(resp.data?.candles) ? resp.data.candles : [];   const mapped = list.filter(x => x && x.mid).map(x => ({     datetime: String(x.time || "").replace("T"," ").replace(/\.\d+Z$/,""),     open: String(x.mid.o), high: String(x.mid.h), low: String(x.mid.l), close: String(x.mid.c)   }));   return mapped.length >= 10 ? mapped : null; } const __candleCache = new Map();
 async function getMarketCandles(symbol, interval, outputsize = 150, retries = 2) {
   if (!TWELVE_DATA_API_KEY) {
@@ -3076,8 +3076,8 @@ const isAtOrAfterTap = evDate => {
   (d1Bias === "BULLISH" || d1Bias === "BEARISH") &&
   d1Bias === h4BreakoutDirection;
 
-console.log("[CISD_DBG]",{sym:symbol,w1Bias,d1Bias,h4BreakoutDirection,h4CisdFallback,len:Array.isArray(h4Candles)?h4Candles.length:0,lastClose:Array.isArray(h4Candles)&&h4Candles.length?h4Candles[h4Candles.length-1].close:null});
-  console.log("[H4_TAIL]",symbol,(Array.isArray(h4Candles)?h4Candles.slice(-5).map(c=>({t:c?.datetime||c?.time||c?.timestamp||null,o:c?.open,h:c?.high,l:c?.low,c:c?.close})):[]));
+
+  
   const hasCisdH4Conflict = Boolean(h4BreakoutDirection && typeof h4CisdFallback === "string" && (h4CisdFallback === "BULLISH" || h4CisdFallback === "BEARISH") && h4CisdFallback !== h4BreakoutDirection);
   const isFullyAligned =
   hasD1AndH4Aligned &&
