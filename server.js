@@ -4344,7 +4344,7 @@ app.get("/test-h4-ebo", async (req, res) => {
 // =====================================
 
 const H4_CLOSE_HOURS_UTC = new Set([0, 4, 8, 12, 16, 20]);
-const H4_RUN_MINUTE_UTC = 10; // 10 mins past Twelve Data H4 UTC close (01:10, 05:10, 09:10, 13:10, 17:10, 21:10 WAT)
+const H4_RUN_MINUTE_UTC = 5; // 10 mins past Twelve Data H4 UTC close (01:10, 05:10, 09:10, 13:10, 17:10, 21:10 WAT)
 let lastH4WatchlistSlotRun = "";
 let lastH4ScanSlotRun = "";
 
