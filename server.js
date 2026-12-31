@@ -628,14 +628,26 @@ async function databaseRequest(path, method = "GET", body = null) {
   return response.data;
 }
 
-const __candleCache = new Map();
+const SECONDARY_FEED_SYMBOLS = new Set((process.env.SECONDARY_FEED_SYMBOLS || "XAUUSD,XAGUSD").split(",").map(s=>normalizeSymbol(s)).filter(Boolean)); function mapIntervalToOanda(interval){const k=String(interval||"").toLowerCase();if(k==="4h"||k==="h4")return"H4";if(k==="1day"||k==="1d"||k==="d1")return"D";if(k==="1week"||k==="1w"||k==="w1")return"W";return"H4";} async function fetchSecondaryBrokerCandles(symbol, interval, outputsize = 150){   const norm = normalizeSymbol(symbol);   if (process.env.SECONDARY_CANDLE_URL) {     const u = new URL(process.env.SECONDARY_CANDLE_URL);     u.searchParams.set("symbol", norm);     u.searchParams.set("interval", String(interval));     u.searchParams.set("limit", String(outputsize));     const r = await axios.get(u.toString(), { timeout: 15000 });     const rows = Array.isArray(r.data?.candles) ? r.data.candles : (Array.isArray(r.data) ? r.data : []);     if (rows.length >= 10) return rows;   }   const token = process.env.OANDA_API_TOKEN;   if (!token) return null;   const host = String(process.env.OANDA_ENV || "practice").toLowerCase() === "live" ? "https://api-fxtrade.oanda.com" : "https://api-fxpractice.oanda.com";   const inst = norm.length === 6 ? `${norm.slice(0,3)}_${norm.slice(3)}` : norm.replace("/","_");   const gran = mapIntervalToOanda(interval);   const resp = await axios.get(`${host}/v3/instruments/${encodeURIComponent(inst)}/candles`, {     params: { count: Math.min(500, Math.max(20, Number(outputsize) || 150)), granularity: gran, price: "M" },     headers: { Authorization: `Bearer ${token}` },     timeout: 15000   });   const list = Array.isArray(resp.data?.candles) ? resp.data.candles : [];   const mapped = list.filter(x => x && x.mid).map(x => ({     datetime: String(x.time || "").replace("T"," ").replace(/\.\d+Z$/,""),     open: String(x.mid.o), high: String(x.mid.h), low: String(x.mid.l), close: String(x.mid.c)   }));   return mapped.length >= 10 ? mapped : null; } const __candleCache = new Map();
 async function getMarketCandles(symbol, interval, outputsize = 150, retries = 2) {
   if (!TWELVE_DATA_API_KEY) {
     throw new Error("TWELVE_DATA_API_KEY is missing.");
   }
 
   const normalizedSym = normalizeSymbol(symbol);
-  const __ck=`${normalizeSymbol(symbol)}|${interval}|${outputsize}`;const __ttl=String(interval).includes("week")||String(interval)==="1w"?120000:300000;const __hit=__candleCache.get(__ck);if(__hit&&(Date.now()-__hit.ts)<__ttl)return __hit.rows;
+  const __ck=`${normalizedSym}|${interval}|${outputsize}`;const __ttl=String(interval).includes("week")||String(interval)==="1w"?120000:300000;const __hit=__candleCache.get(__ck);if(__hit&&(Date.now()-__hit.ts)<__ttl)return __hit.rows;
+  if (SECONDARY_FEED_SYMBOLS.has(normalizedSym) && (process.env.OANDA_API_TOKEN || process.env.SECONDARY_CANDLE_URL)) {
+    try {
+      const secRows = await fetchSecondaryBrokerCandles(normalizedSym, interval, outputsize);
+      if (Array.isArray(secRows) && secRows.length >= 10) {
+        __candleCache.set(__ck, { rows: secRows, ts: Date.now() });
+        return secRows;
+      }
+    } catch (e) {
+      console.warn("[SECONDARY_FEED_WARN]", normalizedSym, interval, e?.message || e);
+    }
+  }
+
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
