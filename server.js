@@ -3057,7 +3057,8 @@ const isAtOrAfterTap = evDate => {
   (d1Bias === "BULLISH" || d1Bias === "BEARISH") &&
   d1Bias === h4BreakoutDirection;
 
-const isFullyAligned =
+const hasCisdH4Conflict = Boolean(h4BreakoutDirection && typeof h4CisdFallback === "string" && (h4CisdFallback === "BULLISH" || h4CisdFallback === "BEARISH") && h4CisdFallback !== h4BreakoutDirection);
+  const isFullyAligned =
   hasD1AndH4Aligned &&
   (w1Bias === "BULLISH" || w1Bias === "BEARISH") &&
   w1Bias === d1Bias;
@@ -3106,7 +3107,9 @@ const isFullyAligned =
   }
   
     let sequenceStatus;
-  if (isFullyAligned) {
+  if (hasCisdH4Conflict) {
+    sequenceStatus = `<b>Status: CONFLICTING — H4 CISD/swing is ${h4CisdFallback}, overriding ${h4BreakoutDirection} EBO (not confirmed)</b>`;
+  } else if (isFullyAligned) {
     sequenceStatus =
       w1Bias === d1Bias
         ? `<b>Status: CONFIRMED ALIGNED (${alignedBias} W1 + D1 + H4) — look for entries</b>`
@@ -3854,6 +3857,7 @@ let argument = parts[1];
       setCachedBiasReport(symbol, report);
     }
 
+    biasReportCache.delete(symbol); if (typeof reportCache !== "undefined") reportCache.delete(symbol); report = await buildStorylineReport(symbol); setCachedBiasReport(symbol, report);
     const guidance = getAlignmentGuidanceLine({
       w1Bias: report?.w1Bias,
       d1Bias: report?.d1Bias,
@@ -4036,6 +4040,7 @@ if (command === "/check") {
         setCachedBiasReport(symbol, report);
       }
     }
+    biasReportCache.delete(symbol); if (typeof reportCache !== "undefined") reportCache.delete(symbol); report = await buildStorylineReport(symbol); setCachedBiasReport(symbol, report);
     const guidance = getAlignmentGuidanceLine({
       w1Bias: report?.w1Bias,
       d1Bias: report?.d1Bias,
