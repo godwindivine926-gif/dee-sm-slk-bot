@@ -654,8 +654,7 @@ async function getMarketCandles(symbol, interval, outputsize = 150, retries = 2)
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const response = await paceTwelveDataCredit(() =>
-        axios.get("https://api.twelvedata.com/time_series", {
-          params: {
+        axios.get("https://api.twelvedata.com/time_series", { params: { timezone: "UTC",
             symbol: normalizedSym,
             interval,
             outputsize,
@@ -4344,7 +4343,7 @@ app.get("/test-h4-ebo", async (req, res) => {
 // =====================================
 
 const H4_CLOSE_HOURS_UTC = new Set([2, 6, 10, 14, 18, 22]);
-const H4_RUN_MINUTE_UTC = 2; // 2 mins past each H4 UTC close (03:02, 07:02, 11:02, 15:02, 19:02, 23:02 WAT)
+const H4_RUN_MINUTE_UTC = 10; // 2 mins past each H4 UTC close (03:02, 07:02, 11:02, 15:02, 19:02, 23:02 WAT)
 let lastH4WatchlistSlotRun = "";
 let lastH4ScanSlotRun = "";
 
@@ -6016,7 +6015,8 @@ function saveScanH4Candidates(list) {
 }
 
 function recordPullbackWatchlist(items, label = "scan") {   if (!Array.isArray(items)) return;   let tracked = 0;   for (const item of items) {     const sym = item?.symbol || item?.pair;     if (!sym) continue;     const w1 = String(item?.wBias ?? item?.w1 ?? item?.weeklyBias ?? "").toUpperCase();     const d1 = String(item?.dBias ?? item?.d1 ?? item?.dailyBias ?? "").toUpperCase();     const h4 = String(item?.h4Bias ?? item?.h4 ?? "").toUpperCase();     const wdAligned = (w1 === "BULLISH" && d1 === "BULLISH") || (w1 === "BEARISH" && d1 === "BEARISH");     const isPullback = wdAligned && h4 !== w1;     if (isPullback) {       h4PullbackWatchlist.set(sym, { symbol: sym, bias: w1, dBias: w1, w1, d1, recordedAt: Date.now(), source: label });       tracked++;     } else {       h4PullbackWatchlist.delete(sym);     }   }   console.log(`[H4 WATCH] Tracked ${tracked} pullback pairs from ${label} (memory only).`); }
-function getLatestH4CloseUtcSlot(now=new Date()){const h=now.getUTCHours(),m=now.getUTCMinutes(),slot=Math.floor(h/4)*4;if(h!==slot||m<5||m>25)return null;const iso=now.toISOString().slice(0,10),hh=String(slot).padStart(2,"0");return{key:iso+"T"+hh+":00Z",label:iso+" "+hh+":00 UTC"};}
+function getLatestH4CloseUtcSlot(now=new Date()){const h=now.getUTCHours(),m=now.getUTCMinutes(),slot=Math.floor(h/4)*4;if(h!==slot||m<10||m>30)return null;const iso=now.toISOString().slice(0,10),hh=String(slot).padStart(2,"0");return{key:iso+"T"+hh+":00Z",label:iso+" "+hh+":00 UTC"};}
+const H4_MS=14400000,H4_BUFFER_MS=600000;function getNextH4ScanDelayMs(now=Date.now()){const slotEnd=Math.floor(now/H4_MS)*H4_MS;const target=slotEnd+H4_BUFFER_MS;return target>now?target-now:(slotEnd+H4_MS+H4_BUFFER_MS)-now;}
 async function runTargetedH4PullbackCheck(evalFn){if(isH4WatcherRunning||!h4PullbackWatchlist.size||typeof evalFn!=="function")return;const slot=getLatestH4CloseUtcSlot();if(!slot||lastH4WatcherSlot===slot.key)return;isH4WatcherRunning=true;lastH4WatcherSlot=slot.key;try{const realigned=[];for(const[sym,meta]of[...h4PullbackWatchlist.entries()]){if(isWeekendWat()&&!isCryptoWeekendSymbol(sym))continue;const k="h4-"+slot.key+"-"+sym;if(h4RealignSentKeys.has(k))continue;try{const r=await evalFn(sym);if(r&&r.dBias&&r.dBias!==meta.dBias){h4PullbackWatchlist.delete(sym);continue;}const bo=(typeof detectRecentH4Breakout==="function"&&Array.isArray(r?.candles))?detectRecentH4Breakout(r.candles,meta.bias):null;if(bo||(r&&r.h4Bias===meta.dBias)){h4RealignSentKeys.add(k);h4PullbackWatchlist.delete(sym);realigned.push({sym,dir:meta.dBias==="BULLISH"?"BUY (W↑ D↑ H4↑)":"SELL (W↓ D↓ H4↓)",price:bo?.closePrice??r?.price??r?.close??null,boLevel:bo?.level??null});}}catch(e){console.warn("[H4 WATCH]",sym,e&&e.message||e);}await new Promise(r=>setTimeout(r,12000));}if(realigned.length&&typeof getActiveTargetChatIds==="function"&&typeof sendMessage==="function"){const ids=await getActiveTargetChatIds();const lines=realigned.map(x=>x.price?"• <b>"+x.sym+"</b> — "+x.dir+" @ <code>"+x.price+"</code>":"• <b>"+x.sym+"</b> — "+x.dir);const msg="🔔 <b>H4 PULLBACK REALIGNED</b> ("+slot.label+")\n\n"+lines.join("\n")+"\n\n<i>Now aligned with W1 & D1.</i>";for(const id of ids){try{await sendMessage(id,msg);}catch(e){console.warn("[H4 WATCH] send",id,e&&e.message||e);}}}}finally{isH4WatcherRunning=false;}}
 
 async function sendChristmasBroadcastOnce(){const f="/home/container/.xmas_sent_2026";if(process.env.SEND_XMAS_BROADCAST!=="1"||require("fs").existsSync(f))return;const recipients=await getActiveTargetChatIds();const msg=["🎄 <b>Merry Christmas!</b>","","Wishing you and yours a great holiday season. Just a quick heads-up that the <b>scheduled market scanner is temporarily paused for today (Dec 25)</b>.","","You can still use the rest of the bot as usual—including <b>AI</b>, <b>/check</b>, and the other interactive tools. Scans resume tomorrow."].join("\n");for(const id of recipients){try{await sendMessage(id,msg);}catch(e){console.warn("[XMAS]",id,e&&e.message||e);}await new Promise(r=>setTimeout(r,1500));}require("fs").writeFileSync(f,new Date().toISOString(),"utf8");console.log("[XMAS] Sent to",recipients.length,"recipients.");}
