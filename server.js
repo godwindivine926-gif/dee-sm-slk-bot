@@ -338,20 +338,7 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
       bucket = "ALIGNED";
       bias = "BEARISH";
       alignedSells.push(symbol);
-      if (justRealigned) {
-        const pricePart = closePrice != null ? ` · closed ${closePrice}` : "";
-        const timePart = closeTimeLabel ? ` at ${closeTimeLabel}` : "";
-        justAligned.push(`${symbol} sell${pricePart}${timePart}`);
-      }
-    } else if (isBullAligned) {
-      bucket = "ALIGNED";
-      bias = "BULLISH";
-      if(item?.pullbackEnded||item?.bucket==="PULLBACK_ENDED")continue;alignedBuys.push(symbol);
-      if (justRealigned) {
-        const pricePart = closePrice != null ? ` · closed ${closePrice}` : "";
-        const timePart = closeTimeLabel ? ` at ${closeTimeLabel}` : "";
-        justAligned.push(`${symbol} buy${pricePart}${timePart}`);
-      }
+      const prevBucket = previousStateMap && previousStateMap[symbol] && previousStateMap[symbol].bucket;       const promotedFromPullback = (prevBucket === "PULLBACK" || item?.pullbackEnded || item?.bucket === "PULLBACK_ENDED") && !item?.__h4Conflict;       if (promotedFromPullback || justRealigned) {         bucket = "PULLBACK_ENDED";         const pricePart = closePrice != null ? ` · closed ${closePrice}` : "";         const timePart = closeTimeLabel ? ` at ${closeTimeLabel}` : "";         justAligned.push(`${symbol} · sell${pricePart}${timePart}`);       } else {         alignedSells.push(symbol);       }     } else if (isBullAligned) {       bucket = "ALIGNED";       bias = "BULLISH";       const prevBucket = previousStateMap && previousStateMap[symbol] && previousStateMap[symbol].bucket;       const promotedFromPullback = (prevBucket === "PULLBACK" || item?.pullbackEnded || item?.bucket === "PULLBACK_ENDED") && !item?.__h4Conflict;       if (promotedFromPullback || justRealigned) {         bucket = "PULLBACK_ENDED";         const pricePart = closePrice != null ? ` · closed ${closePrice}` : "";         const timePart = closeTimeLabel ? ` at ${closeTimeLabel}` : "";         justAligned.push(`${symbol} · buy${pricePart}${timePart}`);       } else {         alignedBuys.push(symbol);       }
     } else if (wdDisagree) {
       bucket = "NOT_ALIGNED";
       notAligned.push(`${symbol} W${wArrow} D${dArrow}`);
@@ -362,9 +349,7 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
     }
 
     const prev = previousStateMap && previousStateMap[symbol]; const curSig = `${bucket}|${bias}|${wBias}|${dBias}|${h4Bias}`; const prevSig = prev ? `${prev.bucket}|${prev.bias}|${prev.wBias||""}|${prev.dBias||""}|${prev.h4Bias||""}` : null;
-    if (prev && prevSig !== curSig) {
-      changes.push(`${symbol} ${labelForState(prev.bucket, prev.bias)} (${prev.wBias||"?"}W/${prev.dBias||"?"}D/${prev.h4Bias||"?"}H4) → ${labelForState(bucket, bias)} (${wBias}W/${dBias}D/${h4Bias}H4)`);
-    }
+    if (prev && prev.bucket !== bucket) {       const prevLbl = String(labelForState(prev.bucket, prev.bias) || prev.bucket || "").toLowerCase();       const curLbl = bucket === "PULLBACK_ENDED" ? "pullback just ended" : String(labelForState(bucket, bias) || bucket || "").toLowerCase();       changes.push(`${symbol} ${prevLbl} → ${curLbl}`);     }
 
     const entry = { bucket, bias, wBias, dBias, h4Bias }; if(nextStateOut){nextStateOut[symbol]=entry;}else if(previousStateMap){previousStateMap[symbol]=entry;}try{const __sf="/home/container/.last_scan_state.json";if(nextStateOut&&Object.keys(nextStateOut).length)require("fs").writeFileSync(__sf,JSON.stringify(nextStateOut),"utf8");}catch(_){}
   }
