@@ -196,7 +196,7 @@ function getScannerSymbols(extraSymbols = []) {
 }
 
 const SCAN_CONCURRENCY = 1;
-const SCAN_STAGGER_MS = 8000;
+const SCAN_STAGGER_MS = 10000;
 const TELEGRAM_SAFE_MAX_CHARS = 3600;
 
 function isRetryableScanError(err) {
