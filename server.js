@@ -3057,7 +3057,7 @@ const isAtOrAfterTap = evDate => {
   (d1Bias === "BULLISH" || d1Bias === "BEARISH") &&
   d1Bias === h4BreakoutDirection;
 
-const hasCisdH4Conflict = Boolean(h4BreakoutDirection && typeof h4CisdFallback === "string" && (h4CisdFallback === "BULLISH" || h4CisdFallback === "BEARISH") && h4CisdFallback !== h4BreakoutDirection && !(w1Bias === d1Bias && d1Bias === h4BreakoutDirection));
+const hasCisdH4Conflict = Boolean(h4BreakoutDirection && typeof h4CisdFallback === "string" && (h4CisdFallback === "BULLISH" || h4CisdFallback === "BEARISH") && h4CisdFallback !== h4BreakoutDirection);
   const isFullyAligned =
   hasD1AndH4Aligned &&
   (w1Bias === "BULLISH" || w1Bias === "BEARISH") &&
