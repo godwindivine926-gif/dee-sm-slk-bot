@@ -4343,8 +4343,8 @@ app.get("/test-h4-ebo", async (req, res) => {
 // AUTOMATIC WATCHLIST MONITOR (EVERY 4H CLOSE)
 // =====================================
 
-const H4_CLOSE_HOURS_UTC = new Set([0, 4, 8, 12, 16, 20]);
-const H4_RUN_MINUTE_UTC = 5; // 10 mins past Twelve Data H4 UTC close (01:10, 05:10, 09:10, 13:10, 17:10, 21:10 WAT)
+const H4_CLOSE_HOURS_UTC = new Set([2, 6, 10, 14, 18, 22]);
+const H4_RUN_MINUTE_UTC = 5; // 5 mins past FOREX.com/NY 5pm H4 close (03:05, 07:05, 11:05, 15:05, 19:05, 23:05 WAT)
 let lastH4WatchlistSlotRun = "";
 let lastH4ScanSlotRun = "";
 
