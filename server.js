@@ -237,26 +237,31 @@ async function analyzeSymbolWithRetry(symbol, analyzeSymbolFn, maxRetries = 3) {
 function detectCisdOrSwingBreakout(candles, { swingLookback = 5, cisdLookback = 6 } = {}) {
   const list = typeof closedOnlyCandles === "function" ? closedOnlyCandles(candles) : (Array.isArray(candles) ? candles : []);
   if (!Array.isArray(list) || list.length < 3) return "NEUTRAL";
-  const last = list[list.length - 1];
-  const lastClose = Number(last?.close);
-  if (!Number.isFinite(lastClose)) return "NEUTRAL";
-  const sw = list.slice(-(Math.max(2, swingLookback) + 1), -1);
-  const swingHigh = Math.max(...sw.map((c) => Number(c?.high)).filter(Number.isFinite));
-  const swingLow = Math.min(...sw.map((c) => Number(c?.low)).filter(Number.isFinite));
-  if (Number.isFinite(swingHigh) && lastClose > swingHigh) return "BULLISH";
-  if (Number.isFinite(swingLow) && lastClose < swingLow) return "BEARISH";
-  const win = list.slice(-(Math.max(2, cisdLookback) + 1), -1);
-  let lastBearOpen = null;
-  let lastBullOpen = null;
-  for (let i = win.length - 1; i >= 0; i--) {
-    const o = Number(win[i]?.open), c = Number(win[i]?.close);
-    if (!Number.isFinite(o) || !Number.isFinite(c)) continue;
-    if (lastBearOpen === null && c < o) lastBearOpen = o;
-    if (lastBullOpen === null && c > o) lastBullOpen = o;
-    if (lastBearOpen !== null && lastBullOpen !== null) break;
+  const look = Math.min(3, list.length - 1);
+  let bullScore = 0, bearScore = 0;
+  for (let idx = list.length - look; idx < list.length; idx++) {
+    const c = list[idx];
+    const closeVal = Number(c?.close);
+    if (!Number.isFinite(closeVal)) continue;
+    const sw = list.slice(Math.max(0, idx - Math.max(2, swingLookback)), idx);
+    const swingHigh = Math.max(...sw.map((x) => Number(x?.high)).filter(Number.isFinite));
+    const swingLow = Math.min(...sw.map((x) => Number(x?.low)).filter(Number.isFinite));
+    if (Number.isFinite(swingHigh) && closeVal > swingHigh) bullScore += 2;
+    if (Number.isFinite(swingLow) && closeVal < swingLow) bearScore += 2;
+    const win = list.slice(Math.max(0, idx - Math.max(2, cisdLookback)), idx);
+    let lastBearOpen = null, lastBullOpen = null;
+    for (let i = win.length - 1; i >= 0; i--) {
+      const o = Number(win[i]?.open), cl = Number(win[i]?.close);
+      if (!Number.isFinite(o) || !Number.isFinite(cl)) continue;
+      if (lastBearOpen === null && cl < o) lastBearOpen = o;
+      if (lastBullOpen === null && cl > o) lastBullOpen = o;
+      if (lastBearOpen !== null && lastBullOpen !== null) break;
+    }
+    if (lastBearOpen !== null && closeVal > lastBearOpen) bullScore += 1;
+    if (lastBullOpen !== null && closeVal < lastBullOpen) bearScore += 1;
   }
-  if (lastBearOpen !== null && lastClose > lastBearOpen) return "BULLISH";
-  if (lastBullOpen !== null && lastClose < lastBullOpen) return "BEARISH";
+  if (bullScore > bearScore) return "BULLISH";
+  if (bearScore > bullScore) return "BEARISH";
   return "NEUTRAL";
 }
 function detectAnyTimeframeBreakout(candles, { lookback = 1, includeWicks = false } = {}) {
