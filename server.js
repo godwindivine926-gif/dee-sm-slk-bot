@@ -3073,8 +3073,8 @@ const hasCisdH4Conflict = Boolean(h4BreakoutDirection && typeof h4CisdFallback =
 
   const isD1H4OnlyAligned = !isFullyAligned && hasD1AndH4Aligned && w1Bias === "NEUTRAL";
   const effectiveAlignedBias = isFullyAligned ? alignedBias : (isD1H4OnlyAligned ? h4BreakoutDirection : null);
-  const effectiveEmoji = effectiveAlignedBias ? (effectiveAlignedBias === "BULLISH" ? "🟢" : "🔴") : "⚠️";
-  const storylineDir = isFullyAligned ? `${alignedBias} ALIGNED` : (isD1H4OnlyAligned ? `${h4BreakoutDirection} ALIGNED (D1+H4)` : "NOT ALIGNED");
+  const effectiveEmoji = (typeof hasCisdH4Conflict !== "undefined" && hasCisdH4Conflict) ? "⚠️" : (effectiveAlignedBias ? (effectiveAlignedBias === "BULLISH" ? "🟢" : "🔴") : "⚠️");
+  const storylineDir = (typeof hasCisdH4Conflict !== "undefined" && hasCisdH4Conflict) ? `CONFLICTING (${h4CisdFallback} H4)` : (isFullyAligned ? `${alignedBias} ALIGNED` : (isD1H4OnlyAligned ? `${h4BreakoutDirection} ALIGNED (D1+H4)` : "NOT ALIGNED"));
 
     const structDir = typeof d1Structure !== "undefined" && (d1Structure?.direction === "BULLISH" || d1Structure?.direction === "BEARISH") ? d1Structure.direction : "";
     const d1BreakDir = d1State.latestBreak?.bias || structDir || (d1Bias === "BULLISH" || d1Bias === "BEARISH" ? d1Bias : "");
