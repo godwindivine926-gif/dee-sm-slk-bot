@@ -3057,7 +3057,7 @@ const isAtOrAfterTap = evDate => {
   (d1Bias === "BULLISH" || d1Bias === "BEARISH") &&
   d1Bias === h4BreakoutDirection;
 
-const hasCisdH4Conflict = Boolean(h4BreakoutDirection && typeof h4CisdFallback === "string" && (h4CisdFallback === "BULLISH" || h4CisdFallback === "BEARISH") && h4CisdFallback !== h4BreakoutDirection);
+const hasCisdH4Conflict = Boolean(h4BreakoutDirection && typeof h4CisdFallback === "string" && (h4CisdFallback === "BULLISH" || h4CisdFallback === "BEARISH") && h4CisdFallback !== h4BreakoutDirection && !(w1Bias === d1Bias && d1Bias === h4BreakoutDirection));
   const isFullyAligned =
   hasD1AndH4Aligned &&
   (w1Bias === "BULLISH" || w1Bias === "BEARISH") &&
@@ -3167,8 +3167,8 @@ const hasCisdH4Conflict = Boolean(h4BreakoutDirection && typeof h4CisdFallback =
     d1Bias,
     h4Bias: h4BreakoutDirection || "NONE",
     h4BreakoutDirection,
-    isFullyAligned: Boolean(isFullyAligned || isD1H4OnlyAligned),
-    alignedBias: effectiveAlignedBias,
+    isFullyAligned: Boolean(!hasCisdH4Conflict && (isFullyAligned || isD1H4OnlyAligned)),
+    alignedBias: hasCisdH4Conflict ? null : effectiveAlignedBias,
     weeklyTarget,
     dailyTarget,
         fullMessage,
