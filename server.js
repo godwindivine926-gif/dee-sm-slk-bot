@@ -3058,6 +3058,7 @@ const isAtOrAfterTap = evDate => {
   d1Bias === h4BreakoutDirection;
 
 console.log("[CISD_DBG]",{sym:symbol,w1Bias,d1Bias,h4BreakoutDirection,h4CisdFallback,len:Array.isArray(h4Candles)?h4Candles.length:0,lastClose:Array.isArray(h4Candles)&&h4Candles.length?h4Candles[h4Candles.length-1].close:null});
+  console.log("[H4_TAIL]",symbol,(Array.isArray(h4Candles)?h4Candles.slice(-5).map(c=>({t:c?.datetime||c?.time||c?.timestamp||null,o:c?.open,h:c?.high,l:c?.low,c:c?.close})):[]));
   const hasCisdH4Conflict = Boolean(h4BreakoutDirection && typeof h4CisdFallback === "string" && (h4CisdFallback === "BULLISH" || h4CisdFallback === "BEARISH") && h4CisdFallback !== h4BreakoutDirection);
   const isFullyAligned =
   hasD1AndH4Aligned &&
