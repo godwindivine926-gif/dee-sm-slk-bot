@@ -234,6 +234,31 @@ async function analyzeSymbolWithRetry(symbol, analyzeSymbolFn, maxRetries = 3) {
   }
 }
 
+function detectCisdOrSwingBreakout(candles, { swingLookback = 5, cisdLookback = 6 } = {}) {
+  const list = typeof closedOnlyCandles === "function" ? closedOnlyCandles(candles) : (Array.isArray(candles) ? candles : []);
+  if (!Array.isArray(list) || list.length < 3) return "NEUTRAL";
+  const last = list[list.length - 1];
+  const lastClose = Number(last?.close);
+  if (!Number.isFinite(lastClose)) return "NEUTRAL";
+  const sw = list.slice(-(Math.max(2, swingLookback) + 1), -1);
+  const swingHigh = Math.max(...sw.map((c) => Number(c?.high)).filter(Number.isFinite));
+  const swingLow = Math.min(...sw.map((c) => Number(c?.low)).filter(Number.isFinite));
+  if (Number.isFinite(swingHigh) && lastClose > swingHigh) return "BULLISH";
+  if (Number.isFinite(swingLow) && lastClose < swingLow) return "BEARISH";
+  const win = list.slice(-(Math.max(2, cisdLookback) + 1), -1);
+  let lastBearOpen = null;
+  let lastBullOpen = null;
+  for (let i = win.length - 1; i >= 0; i--) {
+    const o = Number(win[i]?.open), c = Number(win[i]?.close);
+    if (!Number.isFinite(o) || !Number.isFinite(c)) continue;
+    if (lastBearOpen === null && c < o) lastBearOpen = o;
+    if (lastBullOpen === null && c > o) lastBullOpen = o;
+    if (lastBearOpen !== null && lastBullOpen !== null) break;
+  }
+  if (lastBearOpen !== null && lastClose > lastBearOpen) return "BULLISH";
+  if (lastBullOpen !== null && lastClose < lastBullOpen) return "BEARISH";
+  return "NEUTRAL";
+}
 function detectAnyTimeframeBreakout(candles, { lookback = 1, includeWicks = false } = {}) {
   const list = typeof closedOnlyCandles === "function" ? closedOnlyCandles(candles) : (Array.isArray(candles) ? candles : []);
   if (!Array.isArray(list) || list.length < 2) return "NEUTRAL";
