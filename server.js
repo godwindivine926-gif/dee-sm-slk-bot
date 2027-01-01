@@ -437,7 +437,7 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
   parts.push(["Pullback, wait (no buy, no sell)", ...(pullbacks.length ? pullbacks : ["None"])].join("\n"));
   if (Array.isArray(noHtfBias) && noHtfBias.length) { for (const x of noHtfBias) if (!notAligned.includes(x)) notAligned.push(x); }
   parts.push(`Not aligned (W and D disagree): ${notAligned.length ? notAligned.join(", ") : "None"}`);
-  parts.push(`Changed since last list: ${changes.length ? changes.map(formatChangedSinceLastListLine).join("; ") : "None"}`);
+  let baseMap=previousStateMap;if(!baseMap||!Object.keys(baseMap).length){try{const raw=fs.readFileSync("/home/container/.last_scan_state.json","utf8");const parsed=JSON.parse(raw);if(parsed&&typeof parsed==="object")baseMap=parsed;}catch(_){}}const __chgLines=changes.map((c)=>{try{return typeof formatChangedSinceLastListLine==="function"?formatChangedSinceLastListLine(c):c;}catch(_){return c;}}).filter(Boolean);parts.push(`Changed since last list: ${__chgLines.length?__chgLines.join("; "):(baseMap&&Object.keys(baseMap).length?"No bucket transitions":"No prior baseline")}`);
 
   return parts.join("\n\n");
 }
