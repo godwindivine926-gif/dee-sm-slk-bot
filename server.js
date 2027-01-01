@@ -5227,6 +5227,7 @@ async function runDailyAlignedScan({
   const watDay=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());if(process.env.SKIP_XMAS_SCAN!=="0"&&watDay==="2026-12-25"){console.log("[SCAN] Paused for Christmas (2026-12-25 WAT)");return;}
 
   if (isMarketScannerRunning) return;
+  if (typeof isHolidayPausedWat==="function"&&isHolidayPausedWat()) return;
   if (!allowWeekend && !isWeekdayInWat()) return;
 
   isMarketScannerRunning = true;
@@ -5328,6 +5329,7 @@ async function runPacedMarketScan({
   const watDay=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());if(process.env.SKIP_XMAS_SCAN!=="0"&&watDay==="2026-12-25"){console.log("[SCAN] Paused for Christmas (2026-12-25 WAT)");return;}
 
   if (isMarketScannerRunning) return;
+  if (typeof isHolidayPausedWat==="function"&&isHolidayPausedWat()) return;
   if (!allowWeekend && !isWeekdayInWat()) return;
 
   isMarketScannerRunning = true;
@@ -5935,7 +5937,7 @@ function maybeRunStartOfWeekScan() {
           targetCount: MARKET_SCAN_TARGET_COUNT,
           paceMs: MARKET_SCAN_PAIR_DELAY_MS,
           triggerLabel: "WEEKEND W1 > D1 > H4 SCAN",
-          allowWeekend: true
+          allowWeekend: typeof isWeekdayInWat==="function"?!isWeekdayInWat():true
         });
       })
       .catch(err => console.error("Weekend scan error:", err.message));
