@@ -5183,13 +5183,10 @@ function evaluatePairW1D1H4Alignment(w1Candles, d1Candles, h4Candles) {
     (!Number.isFinite(breakTs) || !Number.isFinite(tapTs) || tapTs >= breakTs);
 
   const pickLatestBreak = (a, b) => {     if (!a) return b || null;     if (!b) return a;     const ta = a.datetime ? toTimestampMs(a.datetime, false) : NaN;     const tb = b.datetime ? toTimestampMs(b.datetime, false) : NaN;     if (Number.isFinite(ta) && Number.isFinite(tb)) return tb > ta ? b : a;     return b;   };   const recentBullBreak = evaluateH4BreakoutInDirection(h4Candles, "BULLISH");   const recentBearBreak = evaluateH4BreakoutInDirection(h4Candles, "BEARISH");   const latestAnyH4Break = pickLatestBreak(recentBullBreak, recentBearBreak);    const anchoredH4Break =     d1BreakBias !== "NEUTRAL"       ? findH4BreakAfterTap(h4Candles, d1BreakBias, Number.isFinite(tapTs) ? tapTs : breakTs) ||         evaluateH4BreakoutInDirection(h4Candles, d1BreakBias, d1Break?.datetime) ||         evaluateH4BreakoutInDirection(h4Candles, d1BreakBias === "BULLISH" ? "BEARISH" : "BULLISH", d1Break?.datetime)       : null;   const breakTsOf = b => (b && b.datetime ? toTimestampMs(b.datetime, false) : NaN);   const anchoredMs = breakTsOf(anchoredH4Break);   const latestMs = breakTsOf(latestAnyH4Break);   const h4Structure = h4Candles.length >= 5 ? detectH4Structure(h4Candles) : null;
-  const activeH4Break = (Number.isFinite(anchoredMs) && Number.isFinite(latestMs)) ? (latestMs > anchoredMs ? latestAnyH4Break : anchoredH4Break) : (latestAnyH4Break || anchoredH4Break || null);
-  const h4AlignedBias =
-    activeH4Break?.bias === "BULLISH" || activeH4Break?.bias === "BEARISH"
-      ? activeH4Break.bias
-      : h4Structure?.direction === "BULLISH" || h4Structure?.direction === "BEARISH"
-        ? h4Structure.direction
-        : "NEUTRAL";
+  const __d1PdTap = (typeof isTapInDailyPd === "function" && (d1BreakBias === "BULLISH" || d1BreakBias === "BEARISH")) ? Boolean(isTapInDailyPd(d1Candles, d1BreakBias, breakTs)) : true;
+  const __canConfirmH4 = Boolean(hasD1TapAfterBreak && __d1PdTap);
+  const activeH4Break = __canConfirmH4 ? (anchoredH4Break || ((Number.isFinite(anchoredMs) && Number.isFinite(latestMs)) ? (latestMs > anchoredMs ? latestAnyH4Break : anchoredH4Break) : (latestAnyH4Break || anchoredH4Break || null))) : null;
+  const h4AlignedBias = (activeH4Break?.bias === "BULLISH" || activeH4Break?.bias === "BEARISH") ? activeH4Break.bias : "NEUTRAL";
 
   const d1BullState = evaluateTfStoryline(d1Candles, { bias: "BULLISH", keyLevels: d1Structure?.keyLevels || [] });   const d1BearState = evaluateTfStoryline(d1Candles, { bias: "BEARISH", keyLevels: d1Structure?.keyLevels || [] });   const tagBreak = (br, bias) => br ? { ...br, bias } : null;   const d1BullBreak = tagBreak(d1BullState?.latestBreak, "BULLISH");   const d1BearBreak = tagBreak(d1BearState?.latestBreak, "BEARISH");   const latestD1Break = pickLatestBreak(d1BullBreak, d1BearBreak) || (d1Break ? { ...d1Break, bias: d1Break.bias || d1BreakBias } : null);   let dBias=getMostRecentBreakBias(d1Candles,typeof d1Structure!=="undefined"?d1Structure:null);if(dBias==="NEUTRAL"&&latestD1Break?.bias)dBias=latestD1Break.bias;    const h4Bias = h4AlignedBias;
 
@@ -5318,7 +5315,7 @@ async function runDailyAlignedScan({
   }
 }
 
-function isTapInDailyPd(candles,bias){if(!Array.isArray(candles)||candles.length<3)return null;const last=candles[candles.length-1];const hi=Number(last?.high),lo=Number(last?.low),cl=Number(last?.close);if(![hi,lo,cl].every(Number.isFinite))return null;const win=candles.slice(-20,-1).map(c=>Number(c?.close)).filter(Number.isFinite);if(win.length<2)return null;const minP=Math.min(...win),maxP=Math.max(...win);const mid=(minP+maxP)/2;if(bias==="BULLISH")return cl<=mid||lo<=mid;if(bias==="BEARISH")return cl>=mid||hi>=mid;return null;}
+function isTapInDailyPd(candles,bias,afterTs=null){if(!Array.isArray(candles)||candles.length<3)return null;const win=candles.slice(-20,-1).map(c=>Number(c?.close)).filter(Number.isFinite);if(win.length<2)return null;const minP=Math.min(...win),maxP=Math.max(...win);const mid=(minP+maxP)/2;const minMs=(typeof afterTs==="number"&&Number.isFinite(afterTs))?afterTs:null;const recent=candles.slice(-10);let hasValid=false;for(let i=recent.length-1;i>=0;i--){const c=recent[i];const rawDt=c?.datetime||c?.date||c?.time||c?.timestamp;const cMs=(rawDt!=null&&typeof toTimestampMs==="function")?toTimestampMs(rawDt,false):NaN;if(minMs!==null&&Number.isFinite(cMs)&&cMs<minMs)break;const hi=Number(c?.high),lo=Number(c?.low),cl=Number(c?.close);if(![hi,lo,cl].every(Number.isFinite))continue;hasValid=true;if(bias==="BULLISH"&&(cl<=mid||lo<=mid))return true;if(bias==="BEARISH"&&(cl>=mid||hi>=mid))return true;}return hasValid?false:null;}
 async function runPacedMarketScan({
   targetCount = MARKET_SCAN_TARGET_COUNT,
   paceMs = MARKET_SCAN_PAIR_DELAY_MS,
