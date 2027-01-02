@@ -416,8 +416,8 @@ function buildConsolidatedScanReport(scanItems, previousStateMap = {}, headerLab
       notAligned.push(`${symbol} W${wArrow} D${dArrow}`);
     } else {
       bucket = "PULLBACK";
-      bias = dBias;
-      if(wBias==="NEUTRAL"&&dBias==="NEUTRAL"){notAligned.push(`${symbol} W${wArrow} D${dArrow} H4${h4Arrow}`);}else{pullbacks.push(`${symbol} W${wArrow} D${dArrow} H4${h4Arrow}`);}
+      const __wdAligned = wBias !== "NEUTRAL" && wBias === dBias;
+      if (__wdAligned && (h4Bias === "NEUTRAL" || h4Bias !== dBias)) { bucket = "PULLBACK"; bias = dBias; pullbacks.push(`${symbol} W${wArrow} D${dArrow} H4${h4Arrow}`); } else { bucket = "NOT_ALIGNED"; bias = "NEUTRAL"; notAligned.push(`${symbol} W${wArrow} D${dArrow} H4${h4Arrow}`); }
     }
 
     const prev = previousStateMap && previousStateMap[symbol]; const curSig = `${bucket}|${bias}|${wBias}|${dBias}|${h4Bias}`; const prevSig = prev ? `${prev.bucket}|${prev.bias}|${prev.wBias||""}|${prev.dBias||""}|${prev.h4Bias||""}` : null;
